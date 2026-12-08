@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تسجيل الدخول – المسلم الصغير</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.box{max-width:420px;margin:0 auto;padding:48px 24px;display:flex;flex-direction:column;gap:18px}
+.head{text-align:center}.head a{font-size:26px;font-weight:700}.head div{font-size:14px;color:var(--mute)}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#E6EAE8;border-radius:12px;padding:4px}
+.tabs button{min-height:44px;border-radius:9px;border:0;background:transparent;color:var(--soft);font:inherit;font-size:14px;cursor:pointer}
+.tabs button.on{background:#fff;color:var(--g);font-weight:700}
+.pw{position:relative}.pw button{position:absolute;inset-inline-end:6px;bottom:6px;min-height:36px;border:0;background:none;color:var(--g);font:inherit;font-size:13px;cursor:pointer}
+.note{padding:12px 14px;font-size:13px;color:var(--soft);line-height:1.8}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="head"><a href="index.html">المسلم الصغير</a><div>تسجيل الدخول</div></div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" id="tStudent" role="tab">طالب</button>
+    <button type="button" id="tOther" role="tab">ولي أمر · معلم · مشرف</button>
+  </div>
+
+  <form id="f" style="display:flex;flex-direction:column;gap:16px" novalidate>
+    <label><span id="uLbl">اسم المستخدم</span>
+      <input id="u" type="text" autocomplete="username" dir="ltr" style="text-align:right" placeholder="مثلاً: ms-0123" required>
+    </label>
+    <label class="pw">كلمة المرور
+      <input id="p" type="password" autocomplete="current-password" required>
+      <button type="button" id="show">إظهار</button>
+    </label>
+    <div class="msg" id="m" role="status"></div>
+    <button class="btn pri" id="go" type="submit">دخول</button>
+  </form>
+
+  <a href="https://wa.me/970597198376" style="text-align:center;font-size:14px;padding:6px">نسيت كلمة المرور؟ راسل المشرف</a>
+  <div class="card note">يصل اسم المستخدم وكلمة المرور المؤقتة إلى ولي الأمر عبر واتساب. عند نسيانها يُرسل طلب للمشرف.</div>
+</div>
+
+<script type="module">
+import { auth, toEmail } from "./js/firebase.js";
+import { signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+
+const $=id=>document.getElementById(id);
+const r=new URLSearchParams(location.search).get('r');
+const setTab=student=>{
+  $('tStudent').classList.toggle('on',student);$('tOther').classList.toggle('on',!student);
+  $('u').placeholder=student?'مثلاً: ms-0123':'اسم المستخدم أو البريد الإلكتروني';
+  $('uLbl').textContent=student?'اسم المستخدم':'اسم المستخدم أو البريد';
+};
+setTab(r==='student'||!r);
+$('tStudent').onclick=()=>setTab(true);
+$('tOther').onclick=()=>setTab(false);
+$('show').onclick=()=>{const p=$('p');p.type=p.type==='password'?'text':'password';$('show').textContent=p.type==='password'?'إظهار':'إخفاء';};
+
+onAuthStateChanged(auth,u=>{ if(u) location.replace('app.html'); });
+
+const msg=(t,k='err')=>{const m=$('m');m.className='msg '+k;m.textContent=t;};
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const u=$('u').value.trim(), p=$('p').value;
+  if(!u||!p) return msg('اكتب اسم المستخدم وكلمة المرور.');
+  $('go').disabled=true;$('go').textContent='جارٍ الدخول…';
+  try{
+    await signInWithEmailAndPassword(auth,toEmail(u),p);
+    location.replace('app.html');
+  }catch(err){
+    const c=err.code||'';
+    msg(c.includes('invalid')||c.includes('wrong')||c.includes('not-found')?'اسم المستخدم أو كلمة المرور غير صحيحة.'
+      :c.includes('too-many')?'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة.'
+      :c.includes('network')?'تحقق من اتصال الإنترنت.':'تعذّر الدخول، حاول مرة أخرى.');
+    $('go').disabled=false;$('go').textContent='دخول';
+  }
+});
+</script>
+</body>
+</html>

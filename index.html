@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المسلم الصغير</title>
+<meta name="description" content="منصة المسلم الصغير: حفظ القرآن الكريم كاملاً في سبعة مستويات للناشئة من 8 إلى 18 سنة.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.hero{background:var(--g);color:#fff;padding:32px 0 40px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:center}
+.hero small{font-size:14px;opacity:.9}
+.hero h1{font-size:clamp(28px,4.5vw,42px);line-height:1.3;margin:8px 0 12px}
+.hero p{font-size:16px;opacity:.95;margin:0 0 20px;max-width:46ch}
+.hero svg{width:100%;height:auto}
+.sec{padding:28px 0 8px}
+.sec h2{font-size:20px;margin:0 0 14px}
+.roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.roles a{padding:18px;text-align:center;font-weight:700;font-size:16px;color:var(--ink)}
+.roles a:hover{border-color:var(--g);color:var(--g)}
+.roles span{display:block;font-size:12px;font-weight:400;color:var(--mute);margin-top:2px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.track{display:flex;gap:12px;align-items:center;padding:12px 14px;margin-bottom:8px}
+.track i{width:34px;height:34px;border-radius:50%;background:var(--gl);color:var(--gd);font-weight:700;font-style:normal;display:grid;place-items:center;flex:none}
+.track b{display:block;font-size:15px}.track span{font-size:13px;color:var(--mute)}
+.lv div{display:flex;justify-content:space-between;padding:11px 14px;border-bottom:1px solid #EEF1EF;font-size:14px}
+.lv div b{font-weight:700}.lv p{margin:0;padding:11px 14px;font-size:13px;color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.steps div{padding:16px}.steps b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--g);color:#fff;margin-bottom:8px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}
+@media(max-width:760px){.hero .wrap,.cols{grid-template-columns:1fr}.hero svg{order:-1;max-width:360px}.roles,.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">المسلم الصغير</div>
+  <a href="login.html" class="btn out" style="min-height:42px">دخول</a>
+</div></header>
+
+<section class="hero"><div class="wrap">
+  <div>
+    <small>رعاية الناشئة بالقرآن · من 8 إلى 18 سنة</small>
+    <h1>يحفظ القرآن كاملاً في سبعة مستويات</h1>
+    <p>حفظ متقن، وتلاوة صحيحة، وأصول رواية حفص، ومنظومة في كل مستوى، وتربية على الآداب والأخلاق.</p>
+    <a href="register.html" class="btn wh">سجّل ابنك</a>
+  </div>
+  <svg viewBox="0 0 350 170" role="img" aria-label="رسم: طفل يجلس أمام مصحف مفتوح على حامل">
+    <circle cx="290" cy="40" r="22" fill="#C9A646" opacity="0.85"/>
+    <circle cx="298" cy="34" r="18" fill="#0F6B4F"/>
+    <ellipse cx="175" cy="160" rx="150" ry="10" fill="#0A4E3A"/>
+    <path d="M150 158 L195 112 M240 158 L195 112" stroke="#C9A646" stroke-width="6" stroke-linecap="round"/>
+    <path d="M195 112 L160 100 Q178 92 195 104 Q212 92 230 100 Z" fill="#FFFDF6" stroke="#E5DCC3" stroke-width="2"/>
+    <path d="M166 101 L192 108 M198 108 L224 101" stroke="#C9B98E" stroke-width="1.5"/>
+    <path d="M80 158 Q78 110 105 100 Q132 110 130 158 Z" fill="#FFFFFF"/>
+    <circle cx="105" cy="82" r="20" fill="#E8C9A8"/>
+    <path d="M85 80 Q85 60 105 60 Q125 60 125 80 Z" fill="#FFFFFF"/>
+    <path d="M128 128 Q150 118 165 108" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" fill="none"/>
+  </svg>
+</div></section>
+
+<main class="wrap">
+  <section class="sec">
+    <h2>الدخول إلى المنصة</h2>
+    <div class="roles">
+      <a class="card" href="login.html?r=student">الطالب<span>باسم المستخدم</span></a>
+      <a class="card" href="login.html?r=guardian">ولي الأمر<span>متابعة الأبناء</span></a>
+      <a class="card" href="login.html?r=teacher">المعلم<span>الرصد والجلسات</span></a>
+      <a class="card" href="login.html?r=supervisor">المشرف<span>الإدارة والاعتماد</span></a>
+    </div>
+  </section>
+
+  <section class="sec cols">
+    <div>
+      <h2>خمسة مسارات في كل مستوى</h2>
+      <div id="tracks"></div>
+    </div>
+    <div>
+      <h2>المستويات السبعة</h2>
+      <div class="card lv" id="levels"></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>كيف يبدأ ابنك؟</h2>
+    <div class="steps">
+      <div class="card"><b>1</b>تسجّل بياناتك وبيانات ابنك.</div>
+      <div class="card"><b>2</b>يُختبر ابنك لتحديد ما يحفظه ومستواه.</div>
+      <div class="card"><b>3</b>يُضم إلى مجموعة معلمه.</div>
+      <div class="card"><b>4</b>تصلك بيانات دخوله ومواعيد جلساته عبر واتساب.</div>
+    </div>
+    <div class="cta">
+      <a href="register.html" class="btn pri">سجّل ابنك الآن</a>
+      <a href="https://wa.me/970597198376" class="btn out">تواصل معنا عبر واتساب</a>
+    </div>
+  </section>
+</main>
+<footer>منصة المسلم الصغير · إشراف أ. أنس حسام عكيلة – غزة، فلسطين</footer>
+
+<script>
+{
+const tracks=[
+ ['١','الحفظ','مقدار محدد من القرآن يُحفظ ويُسمَّع'],
+ ['٢','شرح التجويد','أصول رواية حفص عن عاصم'],
+ ['٣','الحلقة التربوية','12 موضوعاً: شرح ومناقشة وتكليف عملي'],
+ ['٤','تصحيح التلاوة','تطبيق عملي وتصحيح للقراءة'],
+ ['٥','حفظ المنظومة','منظومة كاملة في كل مستوى']];
+document.getElementById('tracks').innerHTML=tracks.map(t=>`<div class="card track"><i>${t[0]}</i><div><b>${t[1]}</b><span>${t[2]}</span></div></div>`).join('');
+const juz=['30–28','27–25','24–20','19–15','14–10','9–5','4–1'];
+const ord=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع'];
+document.getElementById('levels').innerHTML=ord.map((o,i)=>`<div><b>المستوى ${o}</b><span>الأجزاء ${juz[i]}</span></div>`).join('')+'<p>مدة كل مستوى 3 أشهر، ولا يكتمل إلا بإتمام مساراته الخمسة.</p>';
+}
+</script>
+</body>
+</html>
