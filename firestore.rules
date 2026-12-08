@@ -90,6 +90,26 @@ service cloud.firestore {
         && studentDoc(request.resource.data.studentId).uid == request.auth.uid;
     }
 
+    // سجل دخول الطالب لجلسة Meet
+    match /joins/{id} {
+      allow read: if signedIn() && (request.auth.uid in resource.data.teacherIds || resource.data.studentUid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.studentUid == request.auth.uid
+        && studentDoc(request.resource.data.studentId).uid == request.auth.uid;
+    }
+
+    // طلبات «نسيت كلمة المرور»
+    match /resetRequests/{id} {
+      allow create: if request.resource.data.status == 'new'
+        && request.resource.data.keys().hasOnly(['username','phone','status','createdAt'])
+        && request.resource.data.username is string && request.resource.data.username.size() <= 60;
+    }
+
+    // كل مستخدم يحدّث كلمة مروره المحفوظة بعد تغييرها
+    match /secrets/{uid} {
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['username','password']);
+    }
+
     // محتوى الصفحة العامة: يقرؤه كل الزوار، ويكتبه المشرف
     match /public/{id} {
       allow read: if true;
@@ -108,7 +128,7 @@ service cloud.firestore {
       allow create: if request.resource.data.status == 'new'
         && request.resource.data.childName is string && request.resource.data.childName.size() < 121
         && request.resource.data.phone is string && request.resource.data.phone.size() < 21
-        && request.resource.data.keys().hasOnly(['childName','birth','sex','juz','notes','guardianName','relation','phone','country','status','createdAt','photo','photoConsent'])
+        && request.resource.data.keys().hasOnly(['childName','birth','sex','juz','notes','guardianName','relation','phone','country','status','createdAt','photo','photoConsent','testDays','testTime'])
         && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() < 90000));
     }
   }

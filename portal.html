@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>المسلم الصغير</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4F">
+<link rel="icon" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -21,12 +25,15 @@
   <div class="kids" id="kids"></div>
   <div class="ptabs" id="ptabs" hidden>
     <button data-v="sum" class="on">المتابعة</button>
+    <button data-v="lv">المستويات</button>
     <button data-v="ses">الجلسات</button>
     <button data-v="mat">المواد</button>
     <button data-v="quiz">الاختبارات</button>
     <button data-v="msg">الرسائل</button>
   </div>
   <section class="view on" id="v-sum"></section>
+  <div id="inst"></div>
+  <section class="view" id="v-lv"></section>
   <section class="view" id="v-ses"></section>
   <section class="view" id="v-mat"></section>
   <section class="view" id="v-quiz"></section>
@@ -37,9 +44,9 @@
 
 <script type="module">
 import { db } from "./js/firebase.js";
-import { guard, logout, esc, $, toast, isOverseer } from "./js/common.js";
-import { PORTAL_CSS, loadStudentData, summaryHTML, sessionsHTML, materialsHTML, quizzesHTML, messagesHTML, sendMessage, runQuiz } from "./js/portal.js";
-import { collection, query, where, getDocs, getDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { guard, logout, esc, $, toast, isOverseer, addPasswordButton, installBox, todayStr } from "./js/common.js";
+import { PORTAL_CSS, loadStudentData, summaryHTML, levelsHTML, sessionsHTML, materialsHTML, quizzesHTML, messagesHTML, sendMessage, runQuiz } from "./js/portal.js";
+import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 $('pcss').textContent=PORTAL_CSS;
 $('out').onclick=logout;
@@ -47,6 +54,8 @@ let ME=null, kids=[], cur=null, data=null, view='sum';
 
 guard(['guardian','student','viewer'],async(p)=>{
   ME=p; if(p.role==='viewer') document.body.classList.add('ro');
+  if(p.role!=='supervisor') addPasswordButton(document.querySelector('.head .row'));
+  $('inst').innerHTML=installBox();
   const sid=new URLSearchParams(location.search).get('sid');
   let q;
   if(isOverseer(p)){ $('toAdmin').hidden=false; if(!sid) return location.replace('admin.html'); const d=await getDoc(doc(db,'students',sid)); kids=d.exists()?[{id:d.id,...d.data()}]:[]; }
@@ -67,20 +76,27 @@ guard(['guardian','student','viewer'],async(p)=>{
 async function pick(id){
   cur=kids.find(k=>k.id===id);
   document.querySelectorAll('#kids button').forEach(b=>b.classList.toggle('on',b.dataset.k===id));
-  ['sum','ses','mat','quiz','msg'].forEach(v=>$('v-'+v).innerHTML='<p class="muted">جارٍ التحميل…</p>');
+  ['sum','lv','ses','mat','quiz','msg'].forEach(v=>$('v-'+v).innerHTML='<p class="muted">جارٍ التحميل…</p>');
   data=await loadStudentData(cur,ME);
+  try{ const hd=cur.halaqaId?await getDoc(doc(db,'halaqat',cur.halaqaId)):null; data.halaqa=hd?.exists()?{id:hd.id,...hd.data()}:null; }catch(e){ data.halaqa=null; }
   try{ const ph=await getDoc(doc(db,'photos',cur.id)); data.photo=ph.exists()?ph.data().data:''; }catch(e){ data.photo=''; }
   draw();
 }
 function draw(){
-  $('v-sum').innerHTML=(kids.length>1||ME.role!=='student'?`<h2 style="margin:0">${esc(cur.name)}</h2>`:'')+summaryHTML(cur,data);
+  const meet=data.halaqa?.meet&&ME.role==='student'?`<div class="card" style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--gl)"><div><b>${esc(data.halaqa.name)}</b>${data.halaqa.time?`<div class="small">${esc(data.halaqa.time)}</div>`:''}</div><a class="btn pri sm" id="joinMeet" href="${esc(data.halaqa.meet)}" target="_blank" rel="noopener">ادخل الجلسة على Meet</a></div>`:'';
+  $('v-sum').innerHTML=meet+(kids.length>1||ME.role!=='student'?`<h2 style="margin:0">${esc(cur.name)}</h2>`:'')+summaryHTML(cur,data);
   if(data.photo){ const h=document.querySelector('.hero2'); h.insertAdjacentHTML('afterbegin',`<img class="pic" src="${data.photo}" alt="">`); }
+  $('v-lv').innerHTML=levelsHTML(cur);
   $('v-ses').innerHTML=sessionsHTML(data);
   $('v-mat').innerHTML=materialsHTML(data);
   $('v-quiz').innerHTML=quizzesHTML(data,ME.role==='student');
   $('v-msg').innerHTML=messagesHTML(data,ME);
   const m=$('msgs'); if(m) m.scrollTop=m.scrollHeight;
 }
+$('v-sum').addEventListener('click',e=>{
+  if(!e.target.closest('#joinMeet')) return;
+  const n=new Date(); addDoc(collection(db,'joins'),{studentId:cur.id,studentName:cur.name,halaqaId:cur.halaqaId||null,studentUid:cur.uid,teacherIds:cur.teacherIds||[],date:todayStr(),time:String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'),createdAt:serverTimestamp()}).catch(()=>{});
+});
 $('kids').onclick=e=>{const b=e.target.closest('[data-k]');if(b)pick(b.dataset.k);};
 $('ptabs').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;
   document.querySelectorAll('#ptabs button').forEach(x=>x.classList.toggle('on',x===b));

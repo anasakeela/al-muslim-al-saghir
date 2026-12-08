@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لوحة المعلم – المسلم الصغير</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4F">
+<link rel="icon" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -86,23 +90,26 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 <script type="module">
 import { db } from "./js/firebase.js";
 import { messagesHTML, sendMessage } from "./js/portal.js";
-import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js";
+import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-let ME=null, students=[], halaqat=[], photos={}, grades=null, filter='all', cur=null, curTrack=null, att='present';
+let ME=null, students=[], halaqat=[], photos={}, joins=[], grades=null, filter='all', cur=null, curTrack=null, att='present';
 const drafts={};
 $('out').onclick=logout;
 
 guard(['teacher','viewer'],async(p)=>{
   ME=p;
+  if(p.role!=='supervisor') addPasswordButton(document.querySelector('.head .row'));
   if(p.role==='viewer'){ document.body.classList.add('ro'); $('toAdmin').textContent='لوحة الاطلاع'; }
-  $('share').innerHTML=shareBox('منصة «المسلم الصغير» لحفظ القرآن الكريم كاملاً في سبعة مستويات، مع متابعة المعلمين وأولياء الأمور:');
+  $('share').innerHTML=installBox()+shareBox('منصة «المسلم الصغير» لحفظ القرآن الكريم كاملاً في سبعة مستويات، مع متابعة المعلمين وأولياء الأمور:');
   $('hello').textContent='مرحباً '+(p.name||'');
   if(isOverseer(p)) $('toAdmin').hidden=false;
   const sq=isOverseer(p)?collection(db,'students'):query(collection(db,'students'),where('teacherIds','array-contains',p.uid));
   const pq=isOverseer(p)?collection(db,'photos'):query(collection(db,'photos'),where('teacherIds','array-contains',p.uid));
   const [ss,hs,gs,ps]=await Promise.all([getDocs(sq),getDocs(collection(db,'halaqat')),getDoc(doc(db,'settings','main')).catch(()=>null),getDocs(pq).catch(()=>({docs:[]}))]);
   ps.docs.forEach(d=>photos[d.id]=d.data().data);
+  const jq=isOverseer(p)?query(collection(db,'joins'),where('date','==',todayStr())):query(collection(db,'joins'),where('date','==',todayStr()),where('teacherIds','array-contains',p.uid));
+  joins=(await getDocs(jq).catch(()=>({docs:[]}))).docs.map(d=>d.data());
   students=ss.docs.map(d=>({id:d.id,...d.data()})).filter(s=>s.status!=='archived').sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   halaqat=hs.docs.map(d=>({id:d.id,...d.data()}));
   grades=gs?.exists?.()?gs.data().grades:null;
@@ -115,7 +122,13 @@ const isLate=s=>{const d=daysSince(s.lastSession);return d===null||d>=7;};
 
 function render(){
   const myH=halaqat.filter(h=>students.some(s=>s.halaqaId===h.id));
-  $('meets').innerHTML=myH.filter(h=>h.meet).map(h=>`<div class="card meet"><div><b>${esc(h.name)}</b>${h.time?`<div class="small">${esc(h.time)}</div>`:''}</div><a class="btn pri sm" href="${esc(h.meet)}" target="_blank" rel="noopener">ادخل الجلسة على Meet</a></div>`).join('');
+  $('meets').innerHTML=myH.filter(h=>h.meet).map(h=>{
+    const hs=students.filter(s=>s.halaqaId===h.id);
+    const jt=id=>joins.filter(j=>j.studentId===id).map(j=>j.time).sort()[0];
+    const n=hs.filter(s=>jt(s.id)).length;
+    return `<div class="card meet" style="flex-direction:column;align-items:stretch"><div class="row" style="justify-content:space-between"><div><b>جلسة اليوم · ${esc(h.name)}</b>${h.time?`<div class="small">${esc(h.time)}</div>`:''}</div><a class="btn pri sm" href="${esc(h.meet)}" target="_blank" rel="noopener">ادخل الجلسة على Meet</a></div>
+      <details><summary class="small" style="cursor:pointer">دخل ${n} من ${hs.length} اليوم</summary><div class="small" style="margin-top:6px;display:flex;flex-direction:column;gap:4px">${hs.map(s=>`<div class="row" style="justify-content:space-between"><span>${esc(s.name)}</span><span class="${jt(s.id)?'':'muted'}">${jt(s.id)?'دخل '+jt(s.id):'لم يدخل بعد'}</span></div>`).join('')}</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">وقت الدخول تسجّله المنصة عند ضغط الطالب زر الدخول من صفحته، وتأكيد الحضور يكون في تسجيل الجلسة.</div></details></div>`;}).join('');
   $('chips').innerHTML=[['all','الكل'],...myH.map(h=>[h.id,h.name]),['late','بلا رصد منذ أسبوع']].map(([k,n])=>`<button type="button" data-f="${esc(k)}" class="${filter===k?'on':''}">${esc(n)}</button>`).join('');
   const q=$('q').value.trim();
   const list=students.filter(s=>!q||s.name.includes(q)).filter(s=>filter==='all'||(filter==='late'?isLate(s):s.halaqaId===filter));

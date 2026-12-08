@@ -49,11 +49,25 @@ export function summaryHTML(st, d) {
     <div class="card"><b>${att === null ? "—" : att + "٪"}</b><span>نسبة الحضور</span></div>
     <div class="card"><b>${st.history?.length || 0}</b><span>مستوى معتمد</span></div>
   </div>
+  ${(st.history || []).length ? `<h2>الشهادات</h2><div class="card list">${st.history.map((h) => `<div class="item"><div><div class="t">${+h.level >= 7 ? "شهادة ختم القرآن الكريم" : "شهادة إتمام المستوى " + LEVELS[h.level - 1]}</div><div class="s">${esc(fmtDate(h.approvedAt))}</div></div><a class="btn pri sm" href="certificate.html?sid=${st.id}&lv=${h.level}">عرض وطباعة</a></div>`).join("")}</div>` : ""}
   <h2>المسارات</h2>
   <div class="card list">${TRACKS.map((t) => {
     const a = avgOf(t.k);
     return `<div class="item"><div><div class="t">${t.n}</div><div class="s">${a === null ? "لا تسجيلات بعد" : "متوسط آخر الدرجات: " + a}</div></div>${st.trackDone?.[t.k] ? '<span class="chip">مكتمل ✓</span>' : '<span class="chip gray">جارٍ</span>'}</div>`;
   }).join("")}</div>`;
+}
+
+export function levelsHTML(st) {
+  const lv = st.level || 1, khatm = st.status === "khatm";
+  return `<div class="card lvl">${LEVELS.map((n, i) => {
+    const h = (st.history || []).find((x) => +x.level === i + 1);
+    const state = h || (khatm && i === 6) ? "done" : i + 1 === lv ? "cur" : i + 1 < lv ? "done" : "next";
+    const dn = TRACKS.filter((t) => st.trackDone?.[t.k]).length;
+    return `<div class="lv ${state}"><i>${state === "done" ? "✓" : i + 1}</i><div style="flex:1"><b>المستوى ${n}</b><span>الأجزاء ${LEVEL_JUZ[i]} · 3 أشهر</span>
+      ${state === "cur" ? `<div class="pbar"><em style="width:${dn * 20}%"></em></div><span>${dn} من 5 مسارات مكتملة</span>` : ""}
+      ${state === "done" && h ? `<span>اعتُمد في ${esc(fmtDate(h.approvedAt))}</span>` : ""}</div>
+      ${state === "done" && h ? `<a class="btn ghost sm" href="certificate.html?sid=${st.id}&lv=${i + 1}">الشهادة</a>` : state === "cur" ? '<span class="chip">الحالي</span>' : ""}</div>`;
+  }).join("")}</div><div class="small muted">مدة كل مستوى 3 أشهر، ولا يكتمل إلا بإتمام مساراته الخمسة واعتماد المشرف.</div>`;
 }
 
 export function sessionsHTML(d) {
@@ -120,6 +134,10 @@ export function runQuiz(q, st, me, onDone) {
 }
 
 export const PORTAL_CSS = `
+.lvl{display:flex;flex-direction:column}.lv{display:flex;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid #EEF1EF}.lv:last-child{border:0}
+.lv i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:#EEF1EF;color:var(--mute);flex:none}
+.lv.done i{background:var(--g);color:#fff}.lv.cur{background:#F3FAF6}.lv.cur i{background:#C9A646;color:#fff}.lv.next{opacity:.6}
+.lv b{display:block}.lv span{display:block;font-size:13px;color:var(--mute)}.pbar{height:6px;background:#E6EAE8;border-radius:3px;margin:6px 0 2px;overflow:hidden;max-width:240px}.pbar em{display:block;height:100%;background:var(--g)}
 .head{background:var(--g);color:#fff}.head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
 .head b{display:block;font-size:18px}.head small{opacity:.85;font-size:12px}
 .head .row a,.head .row button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);min-height:40px;padding:0 14px;border-radius:10px;font:inherit;cursor:pointer;display:inline-flex;align-items:center}

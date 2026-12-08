@@ -148,3 +148,63 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-copy]"); if (!b) return;
   navigator.clipboard.writeText(b.dataset.copy).then(() => toast("نُسخ الرابط"), () => toast("تعذّر النسخ", true));
 });
+
+// تغيير كلمة المرور (لكل الأدوار)
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { setDoc as _setDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+export function addPasswordButton(row) {
+  if (!row || row.querySelector("[data-pw]")) return;
+  const b = document.createElement("button"); b.type = "button"; b.dataset.pw = "1"; b.textContent = "كلمة المرور";
+  row.insertBefore(b, row.lastElementChild);
+  let d = document.getElementById("dPw");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "dPw";
+    d.style.cssText = "border:0;border-radius:16px;padding:0;width:min(420px,94vw)";
+    d.innerHTML = `<form method="dialog" style="padding:20px;display:flex;flex-direction:column;gap:12px" novalidate>
+      <h3 style="margin:0;font-size:18px">تغيير كلمة المرور</h3>
+      <label>كلمة المرور الحالية<input type="password" id="pwOld" autocomplete="current-password"></label>
+      <label>كلمة المرور الجديدة (8 أحرف أو أرقام على الأقل)<input type="password" id="pwNew" autocomplete="new-password"></label>
+      <label>أعد كتابة الجديدة<input type="password" id="pwNew2" autocomplete="new-password"></label>
+      <div class="msg" id="pwMsg"></div>
+      <div class="row"><button class="btn pri" id="pwSave" style="flex:1">حفظ</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div></form>`;
+    document.body.appendChild(d);
+    d.querySelector("form").addEventListener("submit", async (e) => {
+      if (e.submitter?.value === "cancel") return;
+      e.preventDefault();
+      const m = $("pwMsg"), err = (t) => { m.className = "msg err"; m.textContent = t; };
+      const o = $("pwOld").value, n = $("pwNew").value;
+      if (n.length < 8) return err("كلمة المرور الجديدة قصيرة.");
+      if (n !== $("pwNew2").value) return err("الكلمتان الجديدتان غير متطابقتين.");
+      const u = auth.currentUser; $("pwSave").disabled = true;
+      try {
+        await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, o));
+        await updatePassword(u, n);
+        await _setDoc(doc(db, "secrets", u.uid), { password: n }, { merge: true }).catch(() => {});
+        d.close(); toast("تغيّرت كلمة المرور");
+      } catch (ex) {
+        err(String(ex.code).includes("wrong") || String(ex.code).includes("invalid") ? "كلمة المرور الحالية غير صحيحة." : "تعذّر التغيير، حاول مرة أخرى.");
+      }
+      $("pwSave").disabled = false;
+    });
+  }
+  b.onclick = () => { ["pwOld", "pwNew", "pwNew2"].forEach((i) => ($(i).value = "")); $("pwMsg").className = "msg"; d.showModal(); };
+}
+
+// تثبيت المنصة على الجوال
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; document.querySelectorAll("[data-install]").forEach((b) => (b.hidden = false)); });
+export function installBox() {
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (standalone) return "";
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return `<div class="card share inst"><b>ثبّت المنصة على جوالك</b>
+    <span class="small muted">${ios ? "في Safari: اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»." : "تظهر أيقونة المنصة على شاشتك وتفتح كتطبيق."}</span>
+    ${ios ? "" : `<div class="row"><button class="btn pri sm" type="button" data-install ${installEvt ? "" : "hidden"}>تثبيت الآن</button><span class="small muted" data-install-hint>${installEvt ? "" : "إن لم يظهر الزر: من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»."}</span></div>`}
+  </div>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-install]"); if (!b || !installEvt) return;
+  installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; b.hidden = true;
+  if (r.outcome === "accepted") toast("تم تثبيت المنصة");
+});

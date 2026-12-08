@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شهادة إتمام المستوى – المسلم الصغير</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4F">
+<link rel="icon" href="icons/icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Aref+Ruqaa:wght@700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+@font-face{font-family:Hafs;src:url(fonts/hafs.ttf) format("truetype")}
+@page{size:A4 landscape;margin:0}
+body{background:#E9ECEA}
+.tools{display:flex;gap:10px;justify-content:center;padding:16px;flex-wrap:wrap}
+.sheet{width:min(1100px,96vw);aspect-ratio:297/210;margin:0 auto 32px;background:#FFFDF6;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.12);container-type:inline-size}
+.frame{position:absolute;inset:2.2cqw;border:.5cqw solid #0F6B4F;outline:.25cqw solid #C9A646;outline-offset:-1.3cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4cqw 7cqw;gap:1.4cqw}
+.corner{position:absolute;width:7cqw;height:7cqw;border:.35cqw solid #C9A646}
+.c1{top:1.6cqw;right:1.6cqw;border-left:0;border-bottom:0}.c2{top:1.6cqw;left:1.6cqw;border-right:0;border-bottom:0}
+.c3{bottom:1.6cqw;right:1.6cqw;border-left:0;border-top:0}.c4{bottom:1.6cqw;left:1.6cqw;border-right:0;border-top:0}
+.brand{font-size:1.8cqw;color:#0F6B4F;font-weight:700}
+.title{font-family:"Aref Ruqaa",serif;font-size:5.4cqw;color:#0A4E3A;line-height:1.2}
+.lead{font-size:1.9cqw;color:#3D4542}
+.name{font-size:4.2cqw;font-weight:700;color:#1F2523;border-bottom:.2cqw solid #C9A646;padding:0 3cqw .4cqw}
+.body{font-size:1.75cqw;line-height:1.9;color:#1F2523;max-width:80cqw}
+.verse{font-size:1.6cqw;color:#0A4E3A}.verse q{quotes:none;font-family:Hafs,serif;font-size:2.1cqw}
+.note{font-size:1.5cqw;color:#5D6662;font-style:italic}
+.foot{display:flex;justify-content:space-between;align-items:flex-end;width:100%;margin-top:1.5cqw;font-size:1.45cqw;color:#3D4542}
+.foot b{display:block;font-size:1.7cqw;color:#1F2523;border-top:.15cqw solid #C9D0CC;padding-top:.5cqw;margin-top:2.5cqw;min-width:22cqw}
+.serial{font-size:1.1cqw;color:#8A938F;direction:ltr}
+.err{max-width:520px;margin:60px auto;text-align:center}
+@media print{body{background:#fff}.tools{display:none}.sheet{width:297mm;height:210mm;margin:0;box-shadow:none;aspect-ratio:auto}}
+</style>
+</head>
+<body>
+<div class="tools"><button class="btn pri" id="print">طباعة / حفظ PDF</button><button class="btn ghost" onclick="history.back()">رجوع</button></div>
+<div id="out"><p class="muted" style="text-align:center">جارٍ تحميل الشهادة…</p></div>
+
+<script type="module">
+import { db } from "./js/firebase.js";
+import { guard, esc, $, TRACKS, LEVELS, LEVEL_JUZ } from "./js/common.js";
+import { getDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+$('print').onclick=()=>window.print();
+const q=new URLSearchParams(location.search), sid=q.get('sid'), lv=+q.get('lv');
+guard(['student','guardian','teacher','viewer'],async()=>{
+  let st=null; try{ const d=await getDoc(doc(db,'students',sid)); st=d.exists()?d.data():null; }catch(e){}
+  const h=st?.history?.find(x=>+x.level===lv);
+  if(!st||!h){ $('out').innerHTML='<div class="card err" style="padding:24px">لا توجد شهادة معتمدة لهذا المستوى.</div>'; $('print').hidden=true; return; }
+  const d=new Date(h.approvedAt);
+  const greg=d.toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'});
+  let hijri=''; try{ hijri=d.toLocaleDateString('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}); }catch(e){}
+  const khatm=lv>=7;
+  const he=st.sex==='f'?'الطالبة':'الطالب';
+  document.title=(khatm?'شهادة ختم القرآن':'شهادة إتمام المستوى '+LEVELS[lv-1])+' – '+st.name;
+  $('out').innerHTML=`<div class="sheet"><div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
+  <div class="frame">
+    <div class="brand">منصة المسلم الصغير</div>
+    <div class="title">${khatm?'شهادة ختم القرآن الكريم':'شهادة إتمام المستوى '+LEVELS[lv-1]}</div>
+    <div class="lead">تشهد منصة المسلم الصغير بأنّ ${he}</div>
+    <div class="name">${esc(st.name)}</div>
+    <div class="body">${khatm
+      ?'قد أتمّ حفظ القرآن الكريم كاملاً عبر المستويات السبعة في المنصة، مع مساراتها: '
+      :`قد أتمّ المستوى ${LEVELS[lv-1]} (الأجزاء ${LEVEL_JUZ[lv-1]}) بمساراته الخمسة: `}${TRACKS.map(t=>t.n).join('، ')}، واعتُمد إتمامه من المشرف العام.</div>
+    <div class="verse"><q>﴿بَلۡ هُوَ ءَايَٰتُۢ بَيِّنَٰتٞ فِي صُدُورِ ٱلَّذِينَ أُوتُواْ ٱلۡعِلۡمَۚ﴾</q> [العنكبوت: 49]</div>
+    ${h.note?`<div class="note">${esc(h.note)}</div>`:''}
+    <div class="foot">
+      <div>تاريخ الاعتماد<br>${greg}${hijri?'<br>'+hijri:''}</div>
+      <div class="serial">No. ${esc(sid.slice(-6).toUpperCase())}-${lv}</div>
+      <div>المشرف العام<b>أ. أنس حسام عكيلة</b></div>
+    </div>
+  </div></div>`;
+});
+</script>
+</body>
+</html>

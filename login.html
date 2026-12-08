@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>تسجيل الدخول – المسلم الصغير</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4F">
+<link rel="icon" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -38,12 +42,21 @@
     <button class="btn pri" id="go" type="submit">دخول</button>
   </form>
 
-  <a href="https://wa.me/970597198376" style="text-align:center;font-size:14px;padding:6px">نسيت كلمة المرور؟ راسل المشرف</a>
+  <details class="card" id="forgot" style="padding:12px 14px">
+    <summary style="cursor:pointer;color:var(--g);font-size:14px;text-align:center;list-style:none">نسيت كلمة المرور؟</summary>
+    <form id="ff" style="display:flex;flex-direction:column;gap:10px;margin-top:12px" novalidate>
+      <label>اسم المستخدم<input id="fu" dir="ltr" style="text-align:right" placeholder="مثلاً: ms-0123"></label>
+      <label>رقم واتساب للتواصل (اختياري)<input id="fp" type="tel" dir="ltr" style="text-align:right"></label>
+      <div class="msg" id="fm"></div>
+      <button class="btn out" id="fs">أرسل الطلب للمشرف</button>
+    </form>
+  </details>
   <div class="card note">يصل اسم المستخدم وكلمة المرور المؤقتة إلى ولي الأمر عبر واتساب. عند نسيانها يُرسل طلب للمشرف.</div>
 </div>
 
 <script type="module">
-import { auth, toEmail } from "./js/firebase.js";
+import { auth, db, toEmail } from "./js/firebase.js";
+import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
 const $=id=>document.getElementById(id);
@@ -59,6 +72,14 @@ $('tOther').onclick=()=>setTab(false);
 $('show').onclick=()=>{const p=$('p');p.type=p.type==='password'?'text':'password';$('show').textContent=p.type==='password'?'إظهار':'إخفاء';};
 
 onAuthStateChanged(auth,u=>{ if(u) location.replace('app.html'); });
+$('ff').addEventListener('submit',async e=>{
+  e.preventDefault(); const u=$('fu').value.trim(), fm=$('fm');
+  if(u.length<3){fm.className='msg err';fm.textContent='اكتب اسم المستخدم.';return;}
+  $('fs').disabled=true;
+  try{ await addDoc(collection(db,'resetRequests'),{username:u.slice(0,60),phone:$('fp').value.replace(/[^\d+]/g,'').slice(0,20),status:'new',createdAt:serverTimestamp()});
+    fm.className='msg ok';fm.textContent='وصل طلبك للمشرف، وسيرسل لك بيانات الدخول عبر واتساب.'; }
+  catch(ex){ fm.className='msg err';fm.textContent='تعذّر الإرسال، حاول مرة أخرى.'; $('fs').disabled=false; }
+});
 
 const msg=(t,k='err')=>{const m=$('m');m.className='msg '+k;m.textContent=t;};
 $('f').addEventListener('submit',async e=>{
