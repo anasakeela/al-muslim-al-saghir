@@ -78,8 +78,8 @@ export const waLink = (phone, text) => `https://wa.me/${cleanPhone(phone)}?text=
 export const SITE = "https://anasakeela.github.io/al-muslim-al-saghir/";
 
 export const fmtDate = (ts) => {
-  const d = ts?.toDate ? ts.toDate() : ts ? new Date(ts) : null;
-  return d ? d.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }) : "";
+  const d = ts?.toDate ? ts.toDate() : ts?.seconds ? new Date(ts.seconds * 1000) : ts ? new Date(ts) : null;
+  return d && !isNaN(d) ? d.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }) : "";
 };
 
 // جدول التقدير المبدئي (يعدّله المشرف من الإعدادات)

@@ -37,6 +37,9 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .log{display:flex;flex-direction:column;gap:8px}
 .log .e{border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px}
 .log .e b{font-size:14px}
+.chat{display:flex;flex-direction:column}.msgs{display:flex;flex-direction:column;gap:8px;padding:12px;max-height:40vh;overflow:auto}
+.msgb{background:#EEF1EF;border-radius:12px;padding:8px 12px;max-width:85%;align-self:flex-start;font-size:14px}.msgb.mine{background:var(--gl);align-self:flex-end}
+.msgb .who{font-size:11px;color:var(--mute)}.send{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);align-items:flex-end}.send textarea{flex:1;min-height:48px}
 .done-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:14px}
 </style>
 </head>
@@ -73,12 +76,15 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <div class="row" style="justify-content:space-between"><div><h3 id="fName"></h3><div class="sub" id="fSub"></div></div><button class="btn ghost sm" id="fClose">إغلاق</button></div>
   <div style="font-weight:700">إتمام مساراتي في هذا المستوى</div>
   <div id="fDone" style="display:flex;flex-direction:column;gap:8px"></div>
+  <div style="font-weight:700">الرسائل مع الطالب وولي الأمر</div>
+  <div class="card chat"><div class="msgs" id="fMsgs"></div><form class="send" id="fSend"><textarea id="fText" rows="2" placeholder="اكتب رسالة للطالب وولي أمره"></textarea><button class="btn pri sm">إرسال</button></form></div>
   <div style="font-weight:700">آخر الجلسات</div>
   <div class="log" id="fLog"></div>
 </div></dialog>
 
 <script type="module">
 import { db } from "./js/firebase.js";
+import { messagesHTML, sendMessage } from "./js/portal.js";
 import { guard, logout, esc, $, toast, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -192,7 +198,7 @@ $('fRec').addEventListener('submit',async e=>{
 async function openFile(id){
   cur=students.find(s=>s.id===id);
   $('fName').textContent=cur.name; $('fSub').textContent=`المستوى ${LEVELS[(cur.level||1)-1]}`;
-  drawDone(); $('fLog').innerHTML='<div class="muted small">جارٍ التحميل…</div>'; $('dFile').showModal();
+  drawDone(); $('fLog').innerHTML='<div class="muted small">جارٍ التحميل…</div>'; $('dFile').showModal(); loadMsgs();
   try{
     const qy=ME.role==='supervisor'?query(collection(db,'sessions'),where('studentId','==',id)):query(collection(db,'sessions'),where('studentId','==',id),where('teacherIds','array-contains',ME.uid));
     const ss=(await getDocs(qy)).docs.map(d=>d.data()).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,20);
@@ -214,6 +220,19 @@ $('fDone').onclick=async e=>{
   catch(ex){ toast('تعذّر الحفظ',true); }
 };
 $('fClose').onclick=()=>$('dFile').close();
+async function loadMsgs(){
+  try{
+    const qy=ME.role==='supervisor'?query(collection(db,'messages'),where('studentId','==',cur.id)):query(collection(db,'messages'),where('studentId','==',cur.id),where('participants','array-contains',ME.uid));
+    const ms=(await getDocs(qy)).docs.map(d=>d.data()).sort((a,b)=>(a.createdAt?.seconds||0)-(b.createdAt?.seconds||0));
+    const tmp=document.createElement('div'); tmp.innerHTML=messagesHTML({messages:ms},ME);
+    $('fMsgs').innerHTML=tmp.querySelector('#msgs').innerHTML.replace('اكتب للمعلم أي سؤال أو ملاحظة.','');
+    $('fMsgs').scrollTop=$('fMsgs').scrollHeight;
+  }catch(e){ console.error(e); $('fMsgs').innerHTML='<div class="muted small">تعذّر تحميل الرسائل.</div>'; }
+}
+$('fSend').addEventListener('submit',async e=>{
+  e.preventDefault(); const t=$('fText').value.trim(); if(!t) return;
+  try{ await sendMessage(cur,ME,t); $('fText').value=''; await loadMsgs(); toast('أُرسلت'); }catch(ex){ console.error(ex); toast('تعذّر الإرسال',true); }
+});
 </script>
 </body>
 </html>

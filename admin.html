@@ -53,6 +53,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <a href="#students" data-v="students">الطلاب</a>
   <a href="#teachers" data-v="teachers">المعلمون</a>
   <a href="#halaqat" data-v="halaqat">الحلقات</a>
+  <a href="#content" data-v="content">المواد والاختبارات</a>
   <a href="#approvals" data-v="approvals">اعتماد المستويات<i id="apCount" hidden></i></a>
   <a href="#settings" data-v="settings">الإعدادات</a>
   <a href="#export" data-v="export">تصدير البيانات</a>
@@ -97,6 +98,13 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <section class="view" id="v-halaqat">
     <div class="bar2"><span class="muted small">الحلقة مجموعة طلاب لها معلم أساسي، ويمكن إسناد مسارات الطالب لمعلمين آخرين.</span><button class="btn pri sm" id="addHalaqa">+ إضافة حلقة</button></div>
     <div class="card list" id="halaqaList"></div>
+  </section>
+
+  <!-- المواد والاختبارات -->
+  <section class="view" id="v-content">
+    <div class="bar2"><select id="cLevel"></select><div class="row"><button class="btn pri sm" id="addMat">+ مادة دراسية</button><button class="btn pri sm" id="addQuiz">+ اختبار</button></div></div>
+    <h2>المواد الدراسية</h2><div class="card list" id="matList"></div>
+    <h2>الاختبارات</h2><div class="card list" id="quizList"></div>
   </section>
 
   <!-- اعتماد المستويات -->
@@ -179,6 +187,28 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <div class="row"><button class="btn pri" id="hSave" style="flex:1">حفظ</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
 </form></dialog>
 
+<!-- نافذة المادة -->
+<dialog id="dMat"><form class="dlg" method="dialog" id="formMat" novalidate>
+  <h3 id="mTitle">مادة دراسية</h3>
+  <div class="g2"><label>المستوى<select id="mLevel"></select></label><label>المسار<select id="mTrack"></select></label></div>
+  <label>العنوان<input id="mName" placeholder="مثلاً: أحكام النون الساكنة والتنوين"></label>
+  <label>الترتيب<input id="mOrder" inputmode="numeric" placeholder="1"></label>
+  <label>النص<textarea id="mBody" rows="10" placeholder="الصق نص المادة هنا"></textarea></label>
+  <div class="msg" id="mMsg"></div>
+  <div class="row"><button class="btn pri" id="mSave" style="flex:1">حفظ</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
+</form></dialog>
+
+<!-- نافذة الاختبار -->
+<dialog id="dQuiz"><form class="dlg" method="dialog" id="formQuiz" novalidate>
+  <h3 id="qzTitle">اختبار قصير</h3>
+  <div class="g2"><label>المستوى<select id="qLevel"></select></label><label>المسار<select id="qTrack"></select></label></div>
+  <label>عنوان الاختبار<input id="qName"></label>
+  <div id="qQs" style="display:flex;flex-direction:column;gap:10px"></div>
+  <button type="button" class="btn ghost sm" id="qAdd">+ سؤال</button>
+  <div class="msg" id="qMsg"></div>
+  <div class="row"><button class="btn pri" id="qSave" style="flex:1">حفظ الاختبار</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
+</form></dialog>
+
 <!-- نافذة بيانات الدخول -->
 <dialog id="dCred"><div class="dlg">
   <h3 id="credTitle">تم إنشاء الحساب</h3>
@@ -206,7 +236,7 @@ guard([],async(p)=>{
 });
 
 async function loadAll(){
-  const names=['users','students','halaqat','requests'];
+  const names=['users','students','halaqat','requests','materials','quizzes'];
   const gs=await getDoc(doc(db,'settings','main')).catch(()=>null); S.grades=gs?.exists?.()?gs.data().grades:null;
   const snaps=await Promise.all(names.map(n=>getDocs(collection(db,n))));
   names.forEach((n,i)=>S[n]=snaps[i].docs.map(d=>({id:d.id,...d.data()})));
@@ -227,7 +257,7 @@ function route(){
 }
 addEventListener('hashchange',route);
 
-function renderAll(){renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
+function renderAll(){renderContent();renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
 
 function renderHome(){
   const st=S.students.filter(s=>s.status!=='archived');
@@ -279,7 +309,7 @@ function renderStudents(){
   $('studentList').innerHTML=list.length?list.map(s=>`<div class="item">
     <div><div class="t">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''}</div>
     <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · ${esc(hName(s.halaqaId))} · <bdi>${esc(s.username||'')}</bdi></div></div>
-    <div class="row"><button class="btn ghost sm" data-cr="${s.id}">بيانات الدخول</button><button class="btn ghost sm" data-ed="${s.id}">تعديل</button><button class="btn danger sm" data-del="${s.id}">حذف</button></div>
+    <div class="row"><a class="btn ghost sm" href="portal.html?sid=${s.id}">صفحته</a><button class="btn ghost sm" data-cr="${s.id}">بيانات الدخول</button><button class="btn ghost sm" data-ed="${s.id}">تعديل</button><button class="btn danger sm" data-del="${s.id}">حذف</button></div>
   </div>`).join(''):'<div class="empty">لا يوجد طلاب'+(q||f?' بهذا البحث':' بعد')+'.</div>';
 }
 $('q').oninput=renderStudents; $('fHalaqa').onchange=renderStudents;
@@ -372,6 +402,79 @@ $('fStudent').addEventListener('submit',async e=>{
   }catch(ex){ console.error(ex); $('sSave').disabled=false;$('sSave').textContent='حفظ'; err('تعذّر الحفظ: '+(ex.message||'خطأ غير معروف')); }
 });
 
+
+
+// المواد والاختبارات
+const lvOpts=LEVELS.map((l,i)=>`<option value="${i+1}">المستوى ${l}</option>`).join('');
+const trOpts=TRACKS.map(t=>`<option value="${t.k}">${t.n}</option>`).join('');
+$('cLevel').innerHTML=lvOpts; $('mLevel').innerHTML=lvOpts; $('qLevel').innerHTML=lvOpts; $('mTrack').innerHTML=trOpts; $('qTrack').innerHTML=trOpts;
+$('cLevel').onchange=()=>renderContent();
+const trN=k=>TRACKS.find(t=>t.k===k)?.n||k;
+function renderContent(){
+  const lv=+$('cLevel').value||1;
+  const mats=(S.materials||[]).filter(m=>m.level===lv).sort((a,b)=>(a.order||0)-(b.order||0));
+  $('matList').innerHTML=mats.length?mats.map(m=>`<div class="item"><div><div class="t">${esc(m.title)}</div><div class="s">${esc(trN(m.track))} · ${esc((m.body||'').slice(0,60))}…</div></div><div class="row"><button class="btn ghost sm" data-med="${m.id}">تعديل</button><button class="btn danger sm" data-mdel="${m.id}">حذف</button></div></div>`).join(''):'<div class="empty">لا توجد مواد لهذا المستوى. أضف نصوص المنهج من زر «+ مادة دراسية».</div>';
+  const qz=(S.quizzes||[]).filter(q=>q.level===lv);
+  $('quizList').innerHTML=qz.length?qz.map(q=>`<div class="item"><div><div class="t">${esc(q.title)}</div><div class="s">${esc(trN(q.track))} · ${q.questions?.length||0} أسئلة</div></div><div class="row"><button class="btn ghost sm" data-qed="${q.id}">تعديل</button><button class="btn danger sm" data-qdel="${q.id}">حذف</button></div></div>`).join(''):'<div class="empty">لا توجد اختبارات لهذا المستوى.</div>';
+}
+let editM=null, editQ=null, qDraft=[];
+function openMat(id){
+  editM=id; const m=id?S.materials.find(x=>x.id===id):{level:+$('cLevel').value,track:'tajweed'};
+  $('mLevel').value=m.level; $('mTrack').value=m.track; $('mName').value=m.title||''; $('mOrder').value=m.order||''; $('mBody').value=m.body||''; $('mMsg').className='msg';
+  $('dMat').showModal();
+}
+$('addMat').onclick=()=>openMat(null);
+$('formMat').addEventListener('submit',async e=>{
+  if(e.submitter?.value==='cancel') return; e.preventDefault();
+  const title=$('mName').value.trim(),body=$('mBody').value.trim();
+  if(!title||!body){$('mMsg').className='msg err';$('mMsg').textContent='اكتب العنوان والنص.';return;}
+  const d={level:+$('mLevel').value,track:$('mTrack').value,title,body:body.slice(0,60000),order:+$('mOrder').value||0};
+  if(editM) await updateDoc(doc(db,'materials',editM),d); else await addDoc(collection(db,'materials'),{...d,createdAt:serverTimestamp()});
+  $('dMat').close(); $('cLevel').value=d.level; await loadAll(); toast('حُفظت المادة');
+});
+function drawQs(){
+  $('qQs').innerHTML=qDraft.map((q,i)=>`<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+    <div class="row" style="justify-content:space-between"><b>السؤال ${i+1}</b><button type="button" class="btn danger sm" data-qx="${i}">حذف</button></div>
+    <input data-q="${i}" value="${esc(q.q)}" placeholder="نص السؤال">
+    ${q.options.map((o,k)=>`<label style="flex-direction:row;align-items:center;gap:8px"><input type="radio" name="ans${i}" data-a="${i}" value="${k}" ${+q.answer===k?'checked':''} style="width:22px;min-height:22px;flex:none" aria-label="الإجابة الصحيحة"><input data-o="${i}-${k}" value="${esc(o)}" placeholder="خيار ${k+1}${k<2?'':' (اختياري)'}"></label>`).join('')}
+    <div class="small muted">اختر الدائرة بجانب الإجابة الصحيحة.</div></div>`).join('');
+}
+$('qQs').oninput=e=>{const t=e.target;if(t.dataset.q!==undefined)qDraft[t.dataset.q].q=t.value;if(t.dataset.o){const[i,k]=t.dataset.o.split('-');qDraft[i].options[k]=t.value;}};
+$('qQs').onchange=e=>{const t=e.target;if(t.dataset.a!==undefined)qDraft[t.dataset.a].answer=+t.value;};
+$('qQs').onclick=e=>{const x=e.target.closest('[data-qx]');if(x){qDraft.splice(+x.dataset.qx,1);drawQs();}};
+$('qAdd').onclick=()=>{qDraft.push({q:'',options:['','','',''],answer:0});drawQs();};
+function openQuiz(id){
+  editQ=id; const q=id?S.quizzes.find(x=>x.id===id):{level:+$('cLevel').value,track:'tajweed',questions:[]};
+  $('qLevel').value=q.level; $('qTrack').value=q.track; $('qName').value=q.title||''; $('qMsg').className='msg';
+  qDraft=(q.questions||[]).map(x=>({q:x.q,options:[...x.options,'','','',''].slice(0,4),answer:x.answer}));
+  if(!qDraft.length) qDraft.push({q:'',options:['','','',''],answer:0});
+  drawQs(); $('dQuiz').showModal();
+}
+$('addQuiz').onclick=()=>openQuiz(null);
+$('formQuiz').addEventListener('submit',async e=>{
+  if(e.submitter?.value==='cancel') return; e.preventDefault();
+  const err=t=>{$('qMsg').className='msg err';$('qMsg').textContent=t;};
+  const title=$('qName').value.trim(); if(!title) return err('اكتب عنوان الاختبار.');
+  const qs=[];
+  for(const [i,q] of qDraft.entries()){
+    const opts=q.options.map(o=>o.trim()); const filled=opts.filter(Boolean);
+    if(!q.q.trim()) return err(`اكتب نص السؤال ${i+1}.`);
+    if(filled.length<2) return err(`السؤال ${i+1} يحتاج خيارين على الأقل.`);
+    if(!opts[q.answer]) return err(`حدّد إجابة صحيحة غير فارغة في السؤال ${i+1}.`);
+    const ans=opts.slice(0,q.answer+1).filter(Boolean).length-1;
+    qs.push({q:q.q.trim(),options:filled,answer:ans});
+  }
+  if(!qs.length) return err('أضف سؤالاً واحداً على الأقل.');
+  const d={level:+$('qLevel').value,track:$('qTrack').value,title,questions:qs};
+  if(editQ) await updateDoc(doc(db,'quizzes',editQ),d); else await addDoc(collection(db,'quizzes'),{...d,createdAt:serverTimestamp()});
+  $('dQuiz').close(); $('cLevel').value=d.level; await loadAll(); toast('حُفظ الاختبار');
+});
+$('v-content').addEventListener('click',async e=>{
+  const me=e.target.closest('[data-med]'),md=e.target.closest('[data-mdel]'),qe=e.target.closest('[data-qed]'),qd=e.target.closest('[data-qdel]');
+  if(me) openMat(me.dataset.med); if(qe) openQuiz(qe.dataset.qed);
+  if(md&&confirm('حذف هذه المادة؟')){await deleteDoc(doc(db,'materials',md.dataset.mdel));await loadAll();toast('حُذفت');}
+  if(qd&&confirm('حذف هذا الاختبار؟')){await deleteDoc(doc(db,'quizzes',qd.dataset.qdel));await loadAll();toast('حُذف');}
+});
 
 // اعتماد إكمال المستوى
 const ready=()=>S.students.filter(s=>s.status!=='archived'&&TRACKS.every(t=>s.trackDone?.[t.k]));

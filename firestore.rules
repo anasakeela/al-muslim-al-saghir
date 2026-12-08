@@ -47,6 +47,34 @@ service cloud.firestore {
       allow update, delete: if hasRole('teacher') && resource.data.teacherId == request.auth.uid;
     }
 
+    // الرسائل: بين الطالب وولي أمره ومعلميه فقط
+    function studentDoc(sid) { return get(/databases/$(database)/documents/students/$(sid)).data; }
+    match /messages/{id} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow create: if signedIn() && request.resource.data.fromUid == request.auth.uid
+        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+        && request.resource.data.participants.hasOnly(
+             studentDoc(request.resource.data.studentId).teacherIds.concat([
+               studentDoc(request.resource.data.studentId).uid,
+               studentDoc(request.resource.data.studentId).guardianUid]));
+    }
+
+    // المواد والاختبارات: يقرؤها كل من يدخل، ويكتبها المشرف
+    match /materials/{id} { allow read: if signedIn(); }
+    match /quizzes/{id} { allow read: if signedIn(); }
+
+    // نتائج الاختبارات: يكتبها الطالب لنفسه، ويقرؤها هو وولي أمره ومعلموه
+    match /quizResults/{id} {
+      allow read: if signedIn() && (
+        resource.data.studentUid == request.auth.uid ||
+        resource.data.guardianUid == request.auth.uid ||
+        request.auth.uid in resource.data.teacherIds
+      );
+      allow create: if signedIn() && request.resource.data.studentUid == request.auth.uid
+        && studentDoc(request.resource.data.studentId).uid == request.auth.uid;
+    }
+
     match /settings/{id} {
       allow read: if signedIn();
     }

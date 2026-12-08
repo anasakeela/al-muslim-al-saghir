@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المسلم الصغير</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style id="pcss"></style>
+</head>
+<body>
+<header class="head"><div class="wrap">
+  <div><b id="title">المسلم الصغير</b><small id="hello"></small></div>
+  <div class="row"><a href="mushaf.html">المصحف</a><a href="admin.html" id="toAdmin" hidden>لوحة المشرف</a><button id="out">خروج</button></div>
+</div></header>
+
+<main class="wrap">
+  <p id="loading" class="muted">جارٍ التحميل…</p>
+  <div class="kids" id="kids"></div>
+  <div class="ptabs" id="ptabs" hidden>
+    <button data-v="sum" class="on">المتابعة</button>
+    <button data-v="ses">الجلسات</button>
+    <button data-v="mat">المواد</button>
+    <button data-v="quiz">الاختبارات</button>
+    <button data-v="msg">الرسائل</button>
+  </div>
+  <section class="view on" id="v-sum"></section>
+  <section class="view" id="v-ses"></section>
+  <section class="view" id="v-mat"></section>
+  <section class="view" id="v-quiz"></section>
+  <section class="view" id="v-msg"></section>
+</main>
+
+<dialog id="dQuiz"><div class="dlg"></div></dialog>
+
+<script type="module">
+import { db } from "./js/firebase.js";
+import { guard, logout, esc, $, toast } from "./js/common.js";
+import { PORTAL_CSS, loadStudentData, summaryHTML, sessionsHTML, materialsHTML, quizzesHTML, messagesHTML, sendMessage, runQuiz } from "./js/portal.js";
+import { collection, query, where, getDocs, getDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+$('pcss').textContent=PORTAL_CSS;
+$('out').onclick=logout;
+let ME=null, kids=[], cur=null, data=null, view='sum';
+
+guard(['guardian','student'],async(p)=>{
+  ME=p;
+  const sid=new URLSearchParams(location.search).get('sid');
+  let q;
+  if(p.role==='supervisor'){ $('toAdmin').hidden=false; if(!sid) return location.replace('admin.html'); const d=await getDoc(doc(db,'students',sid)); kids=d.exists()?[{id:d.id,...d.data()}]:[]; }
+  else{
+    q=p.role==='student'?query(collection(db,'students'),where('uid','==',p.uid)):query(collection(db,'students'),where('guardianUid','==',p.uid));
+    kids=(await getDocs(q)).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  }
+  $('title').textContent=p.role==='student'?'صفحتي':p.role==='guardian'?'متابعة الأبناء':'صفحة الطالب';
+  $('hello').textContent=(p.role==='supervisor'?'عرض المشرف · ':'مرحباً ')+(p.role==='student'?(kids[0]?.name||p.name||''):(p.name||''));
+  $('loading').remove();
+  if(!kids.length){ $('v-sum').innerHTML='<div class="card empty">لا توجد بيانات طالب مرتبطة بهذا الحساب بعد. تواصل مع المشرف.</div>'; return; }
+  if(kids.length>1) $('kids').innerHTML=kids.map(k=>`<button data-k="${k.id}">${esc(k.name)}</button>`).join('');
+  $('ptabs').hidden=false;
+  if(p.role!=='student') document.querySelector('[data-v=quiz]').textContent='نتائج الاختبارات';
+  pick(kids[0].id);
+});
+
+async function pick(id){
+  cur=kids.find(k=>k.id===id);
+  document.querySelectorAll('#kids button').forEach(b=>b.classList.toggle('on',b.dataset.k===id));
+  ['sum','ses','mat','quiz','msg'].forEach(v=>$('v-'+v).innerHTML='<p class="muted">جارٍ التحميل…</p>');
+  data=await loadStudentData(cur,ME);
+  draw();
+}
+function draw(){
+  $('v-sum').innerHTML=(kids.length>1||ME.role!=='student'?`<h2 style="margin:0">${esc(cur.name)}</h2>`:'')+summaryHTML(cur,data);
+  $('v-ses').innerHTML=sessionsHTML(data);
+  $('v-mat').innerHTML=materialsHTML(data);
+  $('v-quiz').innerHTML=quizzesHTML(data,ME.role==='student');
+  $('v-msg').innerHTML=messagesHTML(data,ME);
+  const m=$('msgs'); if(m) m.scrollTop=m.scrollHeight;
+}
+$('kids').onclick=e=>{const b=e.target.closest('[data-k]');if(b)pick(b.dataset.k);};
+$('ptabs').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;
+  document.querySelectorAll('#ptabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+view));
+  if(view==='msg'){const m=$('msgs');if(m)m.scrollTop=m.scrollHeight;}};
+$('v-quiz').onclick=e=>{const b=e.target.closest('[data-quiz]');if(!b)return;runQuiz(data.quizzes.find(q=>q.id===b.dataset.quiz),cur,ME,async()=>{data=await loadStudentData(cur,ME);draw();toast('حُفظت نتيجتك');});};
+$('v-msg').addEventListener('submit',async e=>{
+  e.preventDefault(); const t=$('msgText').value.trim(); if(!t) return;
+  if(!(cur.teacherIds||[]).length) return toast('لم يُسند معلم لهذا الطالب بعد',true);
+  const btn=e.target.querySelector('button'); btn.disabled=true;
+  try{ await sendMessage(cur,ME,t); data=await loadStudentData(cur,ME); draw(); toast('أُرسلت الرسالة'); }
+  catch(ex){ console.error(ex); toast('تعذّر الإرسال',true); btn.disabled=false; }
+});
+</script>
+</body>
+</html>
