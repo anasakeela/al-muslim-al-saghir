@@ -39,7 +39,10 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .cred{background:var(--gl);border-radius:12px;padding:14px;font-size:15px;line-height:2}
 .cred code{direction:ltr;unicode-bidi:isolate;font-family:inherit;font-weight:700;background:#fff;padding:1px 8px;border-radius:6px}
 .req{padding:16px;display:flex;flex-direction:column;gap:8px}
-.ro #addStudent,.ro #addTeacher,.ro #addViewer,.ro #addHalaqa,.ro #addMat,.ro #addQuiz,.ro [data-ed],.ro [data-del],.ro [data-cr],.ro [data-tcr],.ro [data-tdel],.ro [data-hed],.ro [data-hdel],.ro [data-med],.ro [data-mdel],.ro [data-qed],.ro [data-qdel],.ro [data-ap],.ro [data-back],.ro #apList label,.ro [data-tph],.ro [data-v=requests],.ro [data-v=settings],.ro [data-v=export]{display:none!important}
+.ro #addStudent,.ro #addTeacher,.ro #addViewer,.ro #addHalaqa,.ro #addMat,.ro #addQuiz,.ro [data-ed],.ro [data-del],.ro [data-cr],.ro [data-tcr],.ro [data-tdel],.ro [data-hed],.ro [data-hdel],.ro [data-med],.ro [data-mdel],.ro [data-qed],.ro [data-qdel],.ro [data-ap],.ro [data-back],.ro #apList label,.ro [data-tph],.ro [data-v=requests],.ro [data-v=settings],.ro [data-v=export],.ro [data-v=public]{display:none!important}
+.pubt{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid #EEF1EF}.pubt:last-child{border:0}.pubt input[type=checkbox]{width:22px;min-height:22px;flex:none}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:320px;overflow:auto;padding:4px}
+.cgrid label{flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:6px 10px}.cgrid input{width:20px;min-height:20px;flex:none}
 .item .who{display:flex;gap:12px;align-items:center}
 .phbox{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.phbox img,.phbox .av{width:72px;height:72px}
 </style>
@@ -59,6 +62,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <a href="#content" data-v="content">المواد والاختبارات</a>
   <a href="#approvals" data-v="approvals">اعتماد المستويات<i id="apCount" hidden></i></a>
   <a href="#settings" data-v="settings">الإعدادات</a>
+  <a href="#public" data-v="public">الصفحة العامة</a>
   <a href="#export" data-v="export">تصدير البيانات</a>
 </div></nav>
 
@@ -126,6 +130,28 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
       <div id="gradeRows" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="row"><button class="btn ghost sm" id="addGrade">+ إضافة تقدير</button><button class="btn pri sm" id="saveGrades">حفظ جدول التقدير</button></div>
     </div>
+  </section>
+
+  <!-- الصفحة العامة -->
+  <section class="view" id="v-public">
+    <p class="muted small" style="margin:0">ما تختاره هنا يظهر لكل زوار الصفحة الرئيسية بعد الضغط على «نشر على الصفحة العامة».</p>
+    <h2>معلمونا</h2>
+    <div class="card list" id="pubTeachers"></div>
+    <h2>قالوا عنا</h2>
+    <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div class="small muted">اكتب كلمات حقيقية قالها أولياء الأمور أو الطلاب أو غيرهم، بإذنهم.</div>
+      <label>الكلمة<textarea id="tsText" rows="2" placeholder="مثلاً: لاحظت تحسناً واضحاً في تلاوة ابني…"></textarea></label>
+      <div class="g2"><label>القائل<input id="tsName" placeholder="مثلاً: أبو محمد"></label><label>صفته<input id="tsRole" placeholder="مثلاً: ولي أمر من الأردن"></label></div>
+      <button class="btn ghost sm" id="tsAdd" style="align-self:flex-start">+ إضافة الكلمة</button>
+      <div class="list" id="tsList"></div>
+    </div>
+    <h2>طلابنا والدول</h2>
+    <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+      <label class="row" style="flex-direction:row;font-weight:400"><input type="checkbox" id="pubCount" style="width:22px;min-height:22px;flex:none"><span>إظهار عدد الطلاب والمعلمين</span></label>
+      <div class="row" style="justify-content:space-between"><b>الدول التي وصلنا إليها</b><button class="btn ghost sm" id="cAuto">تحديد تلقائي من بيانات الطلاب</button></div>
+      <div class="cgrid" id="cGrid"></div>
+    </div>
+    <button class="btn pri" id="pubSave">نشر على الصفحة العامة</button>
   </section>
 
   <!-- التصدير -->
@@ -230,6 +256,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 
 <script type="module">
 import { db, auth } from "./js/firebase.js";
+import { COUNTRIES, matchCountry } from "./js/countries.js";
 import { guard, logout, esc, $, toast, avatar, compressImage, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js";
 import { collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -251,6 +278,7 @@ guard(['viewer'],async(p)=>{
 async function loadAll(){
   const names=['users','students','halaqat','requests','materials','quizzes','photos'];
   const gs=await getDoc(doc(db,'settings','main')).catch(()=>null); S.grades=gs?.exists?.()?gs.data().grades:null;
+  if(!PUB){ const pb=await getDoc(doc(db,'public','home')).catch(()=>null); PUB=pb?.exists?.()?pb.data():{}; }
   const snaps=await Promise.all(names.map(n=>getDocs(collection(db,n)).catch(()=>({docs:[]}))));
   names.forEach((n,i)=>S[n]=snaps[i].docs.map(d=>({id:d.id,...d.data()})));
   S.requests.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
@@ -272,7 +300,7 @@ function route(){
 }
 addEventListener('hashchange',route);
 
-function renderAll(){renderContent();renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
+function renderAll(){renderPublic();renderContent();renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
 
 function renderHome(){
   const st=S.students.filter(s=>s.status!=='archived');
@@ -551,6 +579,41 @@ async function savePhoto(st){
 $('tPhoto').onchange=async()=>{
   try{ const d=await compressImage($('tPhoto').files[0]); await setDoc(doc(db,'photos',phTarget),{kind:'teacher',data:d}); await loadAll(); toast('حُفظت الصورة'); }
   catch(e){ toast(e.message||'تعذّر حفظ الصورة',true); }
+};
+
+
+// الصفحة العامة
+let PUB=null, pubT=null, pubTs=null, pubC=null;
+function renderPublic(){
+  if(!PUB) return;
+  pubT=pubT||new Set((PUB.teachers||[]).map(t=>t.id));
+  pubTs=pubTs||[...(PUB.testimonials||[])];
+  pubC=pubC||new Set((PUB.countries||[]).map(c=>c.name));
+  $('pubTeachers').innerHTML=teachers().length?teachers().map(t=>`<label class="pubt"><input type="checkbox" data-pt="${t.id}" ${pubT.has(t.id)?'checked':''}>${avatar(t.name,photoOf(t.id))}<span>${esc(t.name)}</span>${photoOf(t.id)?'':'<span class="chip gray">بلا صورة</span>'}</label>`).join(''):'<div class="empty">أضف المعلمين أولاً.</div>';
+  $('tsList').innerHTML=pubTs.map((x,i)=>`<div class="item"><div><div>«${esc(x.text)}»</div><div class="s">${esc(x.name)}${x.role?' · '+esc(x.role):''}</div></div><button class="btn danger sm" data-tsx="${i}">حذف</button></div>`).join('');
+  $('pubCount').checked=PUB.showCount!==false;
+  $('cGrid').innerHTML=COUNTRIES.map(([n])=>`<label><input type="checkbox" data-c="${esc(n)}" ${pubC.has(n)?'checked':''}>${esc(n)}</label>`).join('');
+}
+$('pubTeachers').onchange=e=>{const id=e.target.dataset.pt;if(id){e.target.checked?pubT.add(id):pubT.delete(id);}};
+$('cGrid').onchange=e=>{const n=e.target.dataset.c;if(n){e.target.checked?pubC.add(n):pubC.delete(n);}};
+$('tsAdd').onclick=()=>{const text=$('tsText').value.trim(),name=$('tsName').value.trim();if(!text||!name)return toast('اكتب الكلمة واسم القائل',true);pubTs.push({text:text.slice(0,400),name:name.slice(0,60),role:$('tsRole').value.trim().slice(0,60)});$('tsText').value='';$('tsName').value='';$('tsRole').value='';renderPublic();};
+$('tsList').onclick=e=>{const x=e.target.closest('[data-tsx]');if(x){pubTs.splice(+x.dataset.tsx,1);renderPublic();}};
+$('cAuto').onclick=()=>{let n=0;S.students.forEach(s=>{const c=matchCountry(s.country);if(c&&!pubC.has(c)){pubC.add(c);n++;}});renderPublic();toast(n?`أُضيفت ${n} دولة من بيانات الطلاب`:'لا توجد دول جديدة في بيانات الطلاب');};
+$('pubSave').onclick=async()=>{
+  const st=S.students.filter(s=>s.status!=='archived');
+  const counts={}; st.forEach(s=>{const c=matchCountry(s.country);if(c)counts[c]=(counts[c]||0)+1;});
+  const data={
+    teachers:teachers().filter(t=>pubT.has(t.id)).map(t=>({id:t.id,name:t.name,photo:photoOf(t.id)||''})),
+    testimonials:pubTs,
+    showCount:$('pubCount').checked, studentCount:st.length, teacherCount:teachers().length,
+    countries:COUNTRIES.filter(([n])=>pubC.has(n)).map(([name,code])=>({name,code,students:counts[name]||0})),
+    updatedAt:serverTimestamp()
+  };
+  if(JSON.stringify(data).length>900000) return toast('حجم الصور كبير، قلّل عدد المعلمين الظاهرين',true);
+  $('pubSave').disabled=true;
+  try{ await setDoc(doc(db,'public','home'),data); PUB=data; toast('نُشرت التحديثات على الصفحة العامة'); }
+  catch(e){ toast('تعذّر النشر: '+(e.message||''),true); }
+  $('pubSave').disabled=false;
 };
 
 // المعلمون

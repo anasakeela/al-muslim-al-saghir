@@ -30,6 +30,19 @@
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .steps div{padding:16px}.steps b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--g);color:#fff;margin-bottom:8px}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}
+.pub{display:none}.pub.on{display:block}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tcard{padding:18px 12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.tcard img,.tcard .av{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid var(--gl);font-size:30px}
+.tcard b{font-size:15px}
+.quotes{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.quote{flex:0 0 min(320px,85%);scroll-snap-align:start;padding:20px;display:flex;flex-direction:column;gap:10px;position:relative}
+.quote::before{content:"”";position:absolute;top:-6px;inset-inline-start:14px;font-size:64px;color:var(--gold);line-height:1;font-family:serif}
+.quote p{margin:18px 0 0;line-height:1.9}.quote span{font-size:13px;color:var(--mute)}.quote b{font-size:14px;color:var(--gd)}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.nums div{padding:16px;text-align:center}.nums b{display:block;font-size:30px;color:var(--g)}.nums span{font-size:13px;color:var(--mute)}
+.mapbox{padding:10px;margin-top:12px}.mapbox svg{width:100%;height:auto;display:block}
+.mapbox path{stroke:#fff;stroke-width:.5}
+.cchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.cchips span{background:var(--gl);color:var(--gd);border-radius:99px;padding:3px 12px;font-size:13px;font-weight:500}
 @media(max-width:760px){.hero .wrap,.cols{grid-template-columns:1fr}.hero svg{order:-1;max-width:360px}.roles,.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
@@ -82,6 +95,14 @@
     </div>
   </section>
 
+  <section class="sec pub" id="pTeachers"><h2>معلمونا</h2><div class="tgrid" id="tGrid"></div></section>
+  <section class="sec pub" id="pQuotes"><h2>قالوا عنا</h2><div class="quotes" id="qList"></div></section>
+  <section class="sec pub" id="pStudents"><h2>طلابنا حول العالم</h2>
+    <div class="nums" id="nums"></div>
+    <div class="card mapbox" id="mapBox" hidden><svg id="map" viewBox="0 0 960 480" role="img" aria-label="خريطة الدول التي وصلت إليها المنصة"></svg></div>
+    <div class="cchips" id="cList"></div>
+  </section>
+
   <section class="sec">
     <h2>كيف يبدأ ابنك؟</h2>
     <div class="steps">
@@ -116,6 +137,43 @@ document.getElementById('levels').innerHTML=ord.map((o,i)=>`<div><b>المستو
 <script type="module">
 import { shareBox } from "./js/common.js";
 document.getElementById('share').innerHTML=shareBox('منصة «المسلم الصغير» لحفظ القرآن الكريم كاملاً في سبعة مستويات، للناشئة من 8 إلى 18 سنة، مع متابعة المعلمين وأولياء الأمور:');
+</script>
+<script type="module">
+import { db } from "./js/firebase.js";
+import { esc, avatar } from "./js/common.js";
+import { getDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+const $=id=>document.getElementById(id);
+const P=await getDoc(doc(db,'public','home')).then(d=>d.exists()?d.data():null).catch(()=>null);
+if(P){
+  if(P.teachers?.length){ $('tGrid').innerHTML=P.teachers.map(t=>`<div class="card tcard">${avatar(t.name,t.photo)}<b>${esc(t.name)}</b></div>`).join(''); $('pTeachers').classList.add('on'); }
+  if(P.testimonials?.length){ $('qList').innerHTML=P.testimonials.map(q=>`<div class="card quote"><p>${esc(q.text)}</p><div><b>${esc(q.name)}</b>${q.role?`<br><span>${esc(q.role)}</span>`:''}</div></div>`).join(''); $('pQuotes').classList.add('on'); }
+  const cs=P.countries||[];
+  const nums=[]; if(P.showCount!==false&&P.studentCount) nums.push([P.studentCount,'طالباً وطالبة']); if(P.showCount!==false&&P.teacherCount) nums.push([P.teacherCount,'معلماً ومعلمة']); if(cs.length) nums.push([cs.length,cs.length>10?'دولة':'دول']);
+  if(nums.length||cs.length){
+    $('nums').innerHTML=nums.map(n=>`<div class="card"><b>${n[0]}</b><span>${n[1]}</span></div>`).join('');
+    $('nums').style.gridTemplateColumns=`repeat(${nums.length||1},minmax(0,1fr))`;
+    $('cList').innerHTML=cs.map(c=>`<span>${esc(c.name)}</span>`).join('');
+    $('pStudents').classList.add('on');
+    if(cs.length) drawMap(cs);
+  }
+}
+async function drawMap(cs){
+  try{
+    const load=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);});
+    await load('https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js');
+    await load('https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js');
+    await load('https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js');
+    const topo=await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json').then(r=>r.json());
+    const land=topojson.feature(topo,topo.objects.countries).features.filter(f=>f.id!=='010');
+    const on=new Map(cs.map(c=>[c.code,c.name]));
+    const proj=d3.geoNaturalEarth1().fitSize([960,480],{type:'FeatureCollection',features:land});
+    const path=d3.geoPath(proj);
+    const svg=$('map');
+    svg.innerHTML=land.map(f=>`<path d="${path(f)}" fill="${on.has(f.id)?'#0F6B4F':'#E3E8E5'}">${on.has(f.id)?`<title>${esc(on.get(f.id))}</title>`:''}</path>`).join('')
+      +land.filter(f=>on.has(f.id)).map(f=>{const [x,y]=path.centroid(f);return isNaN(x)?'':`<circle cx="${x}" cy="${y}" r="4" fill="#C9A646" stroke="#fff" stroke-width="1.5"/>`;}).join('');
+    $('mapBox').hidden=false;
+  }catch(e){ /* إن تعذّرت الخريطة تبقى قائمة الدول ظاهرة */ }
+}
 </script>
 </body>
 </html>

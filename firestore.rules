@@ -90,6 +90,11 @@ service cloud.firestore {
         && studentDoc(request.resource.data.studentId).uid == request.auth.uid;
     }
 
+    // محتوى الصفحة العامة: يقرؤه كل الزوار، ويكتبه المشرف
+    match /public/{id} {
+      allow read: if true;
+    }
+
     match /settings/{id} {
       allow read: if signedIn();
     }
