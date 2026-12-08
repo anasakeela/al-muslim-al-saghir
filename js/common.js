@@ -136,13 +136,11 @@ export const avatar = (name, photo, cls = "av") => photo ? `<img class="${cls}" 
 // خانة «أرسل لزميلك الرابط»
 export function shareBox(text, url = SITE) {
   const msg = `${text}\n${url}`;
-  return `<div class="card share"><b>أرسل لزميلك الرابط</b><span class="small muted">شارك المنصة مع من ينتفع بها، والدالّ على الخير كفاعله.</span>
-  <div class="row">
+  return `<div class="card share"><b>أرسل لزميلك<span class="hm"> الرابط</span>:</b>
     <a class="btn sm wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">واتساب</a>
     <a class="btn sm tg" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}">تيليجرام</a>
     <a class="btn sm fb" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}">فيسبوك</a>
-    <button class="btn sm ghost" type="button" data-copy="${esc(url)}">نسخ الرابط</button>
-  </div></div>`;
+    <button class="btn sm ghost" type="button" data-copy="${esc(url)}">نسخ<span class="hm"> الرابط</span></button></div>`;
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-copy]"); if (!b) return;
@@ -193,15 +191,14 @@ export function addPasswordButton(row) {
 // تثبيت المنصة على الجوال
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 let installEvt = null;
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; document.querySelectorAll("[data-install]").forEach((b) => (b.hidden = false)); });
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; document.querySelectorAll("[data-install]").forEach((b) => (b.hidden = false)); document.querySelectorAll("[data-install-hint]").forEach((b) => (b.hidden = true)); });
 export function installBox() {
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (standalone) return "";
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  return `<div class="card share inst"><b>ثبّت المنصة على جوالك</b>
-    <span class="small muted">${ios ? "في Safari: اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»." : "تظهر أيقونة المنصة على شاشتك وتفتح كتطبيق."}</span>
-    ${ios ? "" : `<div class="row"><button class="btn pri sm" type="button" data-install ${installEvt ? "" : "hidden"}>تثبيت الآن</button><span class="small muted" data-install-hint>${installEvt ? "" : "إن لم يظهر الزر: من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»."}</span></div>`}
-  </div>`;
+  return `<div class="card share inst"><b>ثبّت المنصة<span class="hm"> على جوالك</span>:</b>
+    ${ios ? '<span class="small">مشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»</span>'
+      : `<button class="btn pri sm" type="button" data-install ${installEvt ? "" : "hidden"}>تثبيت الآن</button><span class="small muted" data-install-hint ${installEvt ? "hidden" : ""}>من قائمة المتصفح ⋮ «تثبيت التطبيق»</span>`}</div>`;
 }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-install]"); if (!b || !installEvt) return;
