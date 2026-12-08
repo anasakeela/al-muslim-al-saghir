@@ -43,7 +43,11 @@
 .quote{flex:0 0 min(320px,85%);scroll-snap-align:start;padding:20px;display:flex;flex-direction:column;gap:10px;position:relative}
 .quote::before{content:"”";position:absolute;top:-6px;inset-inline-start:14px;font-size:64px;color:var(--gold);line-height:1;font-family:serif}
 .quote p{margin:18px 0 0;line-height:1.9}.quote span{font-size:13px;color:var(--mute)}.quote b{font-size:14px;color:var(--gd)}
-.cchips{display:flex;flex-wrap:wrap;gap:8px}.cchips span{background:#fff;border:1px solid var(--line);color:var(--gd);border-radius:99px;padding:6px 16px;font-size:15px;font-weight:500}
+.lands{background:var(--g);color:#fff;border-radius:18px;padding:26px 22px;text-align:center;position:relative;overflow:hidden}
+.lands::after{content:"";position:absolute;inset:auto -40px -60px auto;width:180px;height:180px;border-radius:50%;border:24px solid rgba(201,166,70,.18)}
+.lands small{color:var(--gold);font-weight:700;font-size:14px}.lands h2{color:#fff;font-size:26px;margin:4px 0 6px}.lands p{margin:0 0 14px;opacity:.9;font-size:15px}
+.cchips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;position:relative;z-index:1}
+.cchips span{font-size:17px;font-weight:700;padding:5px 18px;border-radius:99px;background:rgba(255,255,255,.12);border:1px solid rgba(201,166,70,.55)}
 @media(max-width:760px){.hero .wrap,.cols{grid-template-columns:1fr}.hero svg{order:-1;max-width:360px}.roles,.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
@@ -96,10 +100,15 @@
     </div>
   </section>
 
-  <section class="sec pub" id="pTeachers"><h2>معلمونا</h2><div class="tgrid" id="tGrid"></div></section>
+  <section class="sec pub" id="pTeachers"><h2>الكادر التربوي</h2><div class="tgrid" id="tGrid"></div></section>
   <section class="sec pub" id="pQuotes"><h2>قالوا عنا</h2><div class="quotes" id="qList"></div></section>
-  <section class="sec pub" id="pStudents"><h2>وصلنا إلى</h2>
-    <div class="cchips" id="cList"></div>
+  <section class="sec pub" id="pStudents">
+    <div class="lands">
+      <small>من بلادٍ شتّى</small>
+      <h2>يجمعنا كتاب الله</h2>
+      <p>يتعلّم معنا أبناؤنا من:</p>
+      <div class="cchips" id="cList"></div>
+    </div>
   </section>
 
   <section class="sec">
