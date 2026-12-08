@@ -81,3 +81,31 @@ export const fmtDate = (ts) => {
   const d = ts?.toDate ? ts.toDate() : ts ? new Date(ts) : null;
   return d ? d.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }) : "";
 };
+
+// جدول التقدير المبدئي (يعدّله المشرف من الإعدادات)
+export const DEFAULT_GRADES = [
+  { min: 90, label: "ممتاز" },
+  { min: 80, label: "جيد جداً" },
+  { min: 70, label: "جيد" },
+  { min: 60, label: "مقبول" },
+  { min: 0, label: "يحتاج إعادة" }
+];
+export function gradeOf(score, grades) {
+  if (score === "" || score == null || isNaN(score)) return "";
+  const g = [...(grades && grades.length ? grades : DEFAULT_GRADES)].sort((a, b) => b.min - a.min);
+  return (g.find((x) => +score >= +x.min) || g[g.length - 1]).label;
+}
+// أجزاء التسجيل لكل مسار
+export const TRACK_PARTS = {
+  hifz: [
+    { k: "new", t: "الحفظ الجديد", range: true, errors: true },
+    { k: "near", t: "المراجعة القريبة", range: true, errors: true },
+    { k: "far", t: "المراجعة البعيدة", range: true, errors: true }
+  ],
+  tilawa: [{ k: "main", t: "التلاوة", range: true, errors: true }],
+  tajweed: [{ k: "main", t: "الدرس", topic: true }],
+  tarbiya: [{ k: "main", t: "الموضوع", topic: true }],
+  manzuma: [{ k: "main", t: "المقدار المحفوظ", range: true, errors: true, rangeHint: "من بيت / إلى بيت" }]
+};
+export const ATTEND = { present: "حاضر", late: "متأخر", excused: "بعذر", absent: "غائب" };
+export const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

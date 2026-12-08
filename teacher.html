@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة المعلم – المسلم الصغير</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.head{background:var(--g);color:#fff}
+.head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
+.head b{display:block;font-size:18px}.head small{opacity:.85;font-size:12px}
+.head .row a,.head .row button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);min-height:40px;padding:0 14px;border-radius:10px;font:inherit;cursor:pointer;display:inline-flex;align-items:center}
+main.wrap{padding-top:20px;padding-bottom:48px;display:flex;flex-direction:column;gap:14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.chips button{flex:none;min-height:40px;padding:0 16px;border-radius:99px;border:1px solid #C9D0CC;background:#fff;font:inherit;font-size:14px;cursor:pointer}
+.chips button.on{background:var(--g);border-color:var(--g);color:#fff}
+.meet{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--gl);border-color:#BFE0D2}
+.st{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.st .stop{display:flex;gap:12px;align-items:center}
+.av{width:44px;height:44px;border-radius:50%;background:var(--gl);color:var(--gd);display:grid;place-items:center;font-weight:700;flex:none}
+.st .n{font-weight:700}.st .s{font-size:13px;color:var(--mute)}
+.st .acts{display:flex;gap:8px;flex-wrap:wrap}
+.empty{padding:28px 16px;text-align:center;color:var(--mute)}
+dialog{border:0;border-radius:16px;padding:0;width:min(640px,96vw);max-height:94vh}
+dialog::backdrop{background:rgba(10,20,15,.5)}
+.dlg{padding:18px;display:flex;flex-direction:column;gap:14px}
+.dlg h3{margin:0;font-size:19px}.dlg .sub{font-size:13px;color:var(--mute)}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg button{min-height:44px;border:1px solid #C9D0CC;background:#fff;border-radius:10px;font:inherit;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--g);border-color:var(--g);color:#fff}
+.part{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.part .pt{display:flex;justify-content:space-between;font-weight:700;font-size:15px}.part .pt span{font-weight:400;font-size:12px;color:var(--mute)}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grade{font-size:13px;color:var(--gd);font-weight:700;min-height:1em}
+.log{display:flex;flex-direction:column;gap:8px}
+.log .e{border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px}
+.log .e b{font-size:14px}
+.done-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:14px}
+</style>
+</head>
+<body>
+<header class="head"><div class="wrap">
+  <div><b>طلابي</b><small id="hello">المسلم الصغير</small></div>
+  <div class="row"><a href="admin.html" id="toAdmin" hidden>لوحة المشرف</a><button id="out">خروج</button></div>
+</div></header>
+
+<main class="wrap">
+  <p id="loading" class="muted">جارٍ تحميل الطلاب…</p>
+  <div id="meets" style="display:flex;flex-direction:column;gap:8px"></div>
+  <input id="q" type="search" placeholder="ابحث باسم الطالب">
+  <div class="chips" id="chips"></div>
+  <div id="list" style="display:flex;flex-direction:column;gap:10px"></div>
+</main>
+
+<!-- تسجيل جلسة -->
+<dialog id="dRec"><form class="dlg" method="dialog" id="fRec" novalidate>
+  <div><h3>تسجيل جلسة</h3><div class="sub" id="recSub"></div></div>
+  <label>التاريخ<input type="date" id="rDate"></label>
+  <div><div style="font-weight:700;margin-bottom:6px">الحضور</div><div class="seg" id="att"></div></div>
+  <div class="chips" id="trTabs"></div>
+  <div class="small muted" style="margin-top:-8px">تظهر المسارات المسندة إليك فقط.</div>
+  <div id="parts" style="display:flex;flex-direction:column;gap:10px"></div>
+  <label>ملاحظة للطالب وولي الأمر<textarea id="rNote" rows="2" placeholder="اكتب ملاحظتك"></textarea></label>
+  <div class="msg" id="rMsg"></div>
+  <div class="row"><button class="btn pri" id="rSave" style="flex:1">حفظ الجلسة</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
+  <div class="small muted" style="text-align:center">التقدير يُحسب تلقائياً من الدرجة، ويُحفظ باسمك وتاريخه.</div>
+</form></dialog>
+
+<!-- ملف الطالب -->
+<dialog id="dFile"><div class="dlg">
+  <div class="row" style="justify-content:space-between"><div><h3 id="fName"></h3><div class="sub" id="fSub"></div></div><button class="btn ghost sm" id="fClose">إغلاق</button></div>
+  <div style="font-weight:700">إتمام مساراتي في هذا المستوى</div>
+  <div id="fDone" style="display:flex;flex-direction:column;gap:8px"></div>
+  <div style="font-weight:700">آخر الجلسات</div>
+  <div class="log" id="fLog"></div>
+</div></dialog>
+
+<script type="module">
+import { db } from "./js/firebase.js";
+import { guard, logout, esc, $, toast, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js";
+import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+let ME=null, students=[], halaqat=[], grades=null, filter='all', cur=null, curTrack=null, att='present';
+const drafts={};
+$('out').onclick=logout;
+
+guard(['teacher'],async(p)=>{
+  ME=p;
+  $('hello').textContent='مرحباً '+(p.name||'');
+  if(p.role==='supervisor') $('toAdmin').hidden=false;
+  const sq=p.role==='supervisor'?collection(db,'students'):query(collection(db,'students'),where('teacherIds','array-contains',p.uid));
+  const [ss,hs,gs]=await Promise.all([getDocs(sq),getDocs(collection(db,'halaqat')),getDoc(doc(db,'settings','main')).catch(()=>null)]);
+  students=ss.docs.map(d=>({id:d.id,...d.data()})).filter(s=>s.status!=='archived').sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  halaqat=hs.docs.map(d=>({id:d.id,...d.data()}));
+  grades=gs?.exists?.()?gs.data().grades:null;
+  $('loading').remove(); render();
+});
+
+const myTracks=s=>ME.role==='supervisor'?TRACKS:TRACKS.filter(t=>s.trackTeachers?.[t.k]===ME.uid);
+const daysSince=ts=>ts?.seconds?Math.floor((Date.now()/1000-ts.seconds)/86400):null;
+const isLate=s=>{const d=daysSince(s.lastSession);return d===null||d>=7;};
+
+function render(){
+  const myH=halaqat.filter(h=>students.some(s=>s.halaqaId===h.id));
+  $('meets').innerHTML=myH.filter(h=>h.meet).map(h=>`<div class="card meet"><div><b>${esc(h.name)}</b>${h.time?`<div class="small">${esc(h.time)}</div>`:''}</div><a class="btn pri sm" href="${esc(h.meet)}" target="_blank" rel="noopener">ادخل الجلسة على Meet</a></div>`).join('');
+  $('chips').innerHTML=[['all','الكل'],...myH.map(h=>[h.id,h.name]),['late','بلا رصد منذ أسبوع']].map(([k,n])=>`<button type="button" data-f="${esc(k)}" class="${filter===k?'on':''}">${esc(n)}</button>`).join('');
+  const q=$('q').value.trim();
+  const list=students.filter(s=>!q||s.name.includes(q)).filter(s=>filter==='all'||(filter==='late'?isLate(s):s.halaqaId===filter));
+  $('list').innerHTML=list.length?list.map(s=>{
+    const tr=myTracks(s).map(t=>t.n).join('، ')||'—';
+    const d=daysSince(s.lastSession);
+    return `<div class="card st"><div class="stop"><div class="av">${esc(s.name.trim()[0]||'؟')}</div>
+      <div style="flex:1"><div class="n">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''} ${isLate(s)?'<span class="chip warn">'+(d===null?'لم يُرصد بعد':'آخر رصد قبل '+d+' يوماً')+'</span>':''}</div>
+      <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · مساراتي: ${esc(tr)}</div></div></div>
+      <div class="acts"><button class="btn pri sm" data-rec="${s.id}">تسجيل جلسة</button><button class="btn ghost sm" data-file="${s.id}">الملف</button>
+      ${s.guardianPhone?`<a class="btn ghost sm" target="_blank" rel="noopener" href="${waLink(s.guardianPhone,'السلام عليكم، معكم معلم '+s.name+' من منصة المسلم الصغير.')}">واتساب ولي الأمر</a>`:''}</div></div>`;
+  }).join(''):`<div class="card empty">${students.length?'لا يوجد طلاب بهذا البحث.':'لم يُسند إليك طلاب بعد. يسندهم المشرف من لوحته.'}</div>`;
+}
+$('q').oninput=render;
+$('chips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;render();}};
+$('list').onclick=e=>{const r=e.target.closest('[data-rec]'),f=e.target.closest('[data-file]');if(r)openRec(r.dataset.rec);if(f)openFile(f.dataset.file);};
+
+// نموذج التسجيل
+$('att').innerHTML=Object.entries(ATTEND).map(([k,n])=>`<button type="button" data-a="${k}">${n}</button>`).join('');
+$('att').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;att=b.dataset.a;drawAtt();};
+function drawAtt(){document.querySelectorAll('#att button').forEach(b=>b.classList.toggle('on',b.dataset.a===att));$('parts').style.opacity=att==='absent'?.4:1;}
+
+function openRec(id){
+  cur=students.find(s=>s.id===id); const tr=myTracks(cur);
+  if(!tr.length) return toast('لم يُسند إليك أي مسار لهذا الطالب',true);
+  Object.keys(drafts).forEach(k=>delete drafts[k]);
+  att='present'; drawAtt(); curTrack=tr[0].k;
+  $('recSub').textContent=`${cur.name} · المستوى ${LEVELS[(cur.level||1)-1]}`;
+  $('rDate').value=todayStr(); $('rNote').value=''; $('rMsg').className='msg';
+  $('rSave').disabled=false;$('rSave').textContent='حفظ الجلسة';
+  $('trTabs').innerHTML=tr.map(t=>`<button type="button" data-t="${t.k}">${t.n}</button>`).join('');
+  drawParts(); $('dRec').showModal();
+}
+function saveDraft(){
+  if(!curTrack) return;
+  drafts[curTrack]=[...document.querySelectorAll('#parts [data-p]')].map(el=>{
+    const o={k:el.dataset.p,t:el.dataset.t};
+    el.querySelectorAll('[data-f]').forEach(i=>o[i.dataset.f]=i.value.trim()); return o;
+  });
+}
+function drawParts(){
+  document.querySelectorAll('#trTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===curTrack));
+  const d=drafts[curTrack]||[];
+  $('parts').innerHTML=TRACK_PARTS[curTrack].map(p=>{
+    const v=d.find(x=>x.k===p.k)||{};
+    const val=f=>esc(v[f]||'');
+    return `<div class="part" data-p="${p.k}" data-t="${esc(p.t)}"><div class="pt">${p.t}${p.rangeHint?`<span>${p.rangeHint}</span>`:''}</div>
+      ${p.topic?`<label>العنوان<input data-f="topic" value="${val('topic')}" placeholder="عنوان الدرس أو الموضوع"></label>`:''}
+      ${p.range?`<div class="g2"><label>من<input data-f="from" value="${val('from')}"></label><label>إلى<input data-f="to" value="${val('to')}"></label></div>`:''}
+      <div class="${p.errors?'g3':'g2'}"><label>الدرجة (من 100)<input data-f="score" inputmode="numeric" value="${val('score')}"></label>
+      ${p.errors?`<label>أخطاء جلية<input data-f="e1" inputmode="numeric" value="${val('e1')}"></label><label>أخطاء خفية<input data-f="e2" inputmode="numeric" value="${val('e2')}"></label>`:''}</div>
+      <div class="grade" data-g>${esc(gradeOf(v.score,grades))}</div></div>`;
+  }).join('');
+}
+$('trTabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;saveDraft();curTrack=b.dataset.t;drawParts();};
+$('parts').oninput=e=>{if(e.target.dataset.f==='score'){const p=e.target.closest('.part');p.querySelector('[data-g]').textContent=gradeOf(e.target.value,grades);}};
+
+$('fRec').addEventListener('submit',async e=>{
+  if(e.submitter?.value==='cancel') return;
+  e.preventDefault(); saveDraft();
+  const err=t=>{$('rMsg').className='msg err';$('rMsg').textContent=t;};
+  const tracks={};
+  for(const [k,parts] of Object.entries(drafts)){
+    const filled=parts.filter(p=>p.score||p.from||p.topic);
+    if(!filled.length) continue;
+    for(const p of filled){ if(p.score!==''&&p.score!==undefined&&(isNaN(p.score)||+p.score<0||+p.score>100)) return err(`الدرجة في «${p.t}» يجب أن تكون بين 0 و100.`); }
+    const sc=filled.filter(p=>p.score!=='').map(p=>+p.score);
+    const avg=sc.length?Math.round(sc.reduce((a,b)=>a+b,0)/sc.length):null;
+    tracks[k]={parts:filled.map(p=>({...p,grade:gradeOf(p.score,grades)})),score:avg,grade:avg===null?'':gradeOf(avg,grades)};
+  }
+  if(att!=='absent'&&!Object.keys(tracks).length) return err('سجّل مساراً واحداً على الأقل، أو اختر «غائب».');
+  $('rSave').disabled=true;$('rSave').textContent='جارٍ الحفظ…';
+  try{
+    await addDoc(collection(db,'sessions'),{
+      studentId:cur.id,studentName:cur.name,level:cur.level||1,teacherId:ME.uid,teacherName:ME.name||'',
+      teacherIds:cur.teacherIds||[],guardianUid:cur.guardianUid||null,studentUid:cur.uid||null,
+      date:$('rDate').value||todayStr(),attendance:att,tracks:att==='absent'?{}:tracks,note:$('rNote').value.trim().slice(0,1000),createdAt:serverTimestamp()
+    });
+    if(att!=='absent'){ const now={seconds:Math.floor(Date.now()/1000),nanoseconds:0}; await updateDoc(doc(db,'students',cur.id),{lastSession:serverTimestamp()}); cur.lastSession=now; }
+    $('dRec').close(); render(); toast('حُفظت الجلسة');
+  }catch(ex){console.error(ex);err('تعذّر الحفظ: '+(ex.message||''));$('rSave').disabled=false;$('rSave').textContent='حفظ الجلسة';}
+});
+
+// ملف الطالب
+async function openFile(id){
+  cur=students.find(s=>s.id===id);
+  $('fName').textContent=cur.name; $('fSub').textContent=`المستوى ${LEVELS[(cur.level||1)-1]}`;
+  drawDone(); $('fLog').innerHTML='<div class="muted small">جارٍ التحميل…</div>'; $('dFile').showModal();
+  try{
+    const qy=ME.role==='supervisor'?query(collection(db,'sessions'),where('studentId','==',id)):query(collection(db,'sessions'),where('studentId','==',id),where('teacherIds','array-contains',ME.uid));
+    const ss=(await getDocs(qy)).docs.map(d=>d.data()).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,20);
+    $('fLog').innerHTML=ss.length?ss.map(x=>`<div class="e"><div class="row" style="justify-content:space-between"><b>${esc(x.date)}</b><span class="chip ${x.attendance==='absent'?'warn':''}">${ATTEND[x.attendance]||''}</span></div>
+      ${Object.entries(x.tracks||{}).map(([k,t])=>`<div>${esc(TRACKS.find(y=>y.k===k)?.n||k)}: ${t.parts.map(p=>esc([p.topic,p.from&&p.to?p.from+' – '+p.to:p.from].filter(Boolean).join(' '))).filter(Boolean).join('، ')} ${t.score!==null?`· <b>${t.score}</b> ${esc(t.grade)}`:''}</div>`).join('')}
+      ${x.note?`<div class="muted small">ملاحظة: ${esc(x.note)}</div>`:''}<div class="muted small">المعلم: ${esc(x.teacherName)}</div></div>`).join(''):'<div class="muted small">لا توجد جلسات مسجلة بعد.</div>';
+  }catch(e){console.error(e);$('fLog').innerHTML='<div class="msg err" style="display:block">تعذّر تحميل السجل.</div>';}
+}
+function drawDone(){
+  $('fDone').innerHTML=myTracks(cur).map(t=>{const d=cur.trackDone?.[t.k];
+    return `<div class="done-row"><span>${t.n}</span>${d?`<span class="row"><span class="chip">أُتمّ ✓</span><button class="btn ghost sm" data-undo="${t.k}">تراجع</button></span>`:`<button class="btn out sm" data-done="${t.k}">أتمّ الطالب هذا المسار</button>`}</div>`;}).join('')
+    +'<div class="small muted">عند إتمام المسارات الخمسة يُرفع الطالب للمشرف لاعتماد إكمال المستوى.</div>';
+}
+$('fDone').onclick=async e=>{
+  const d=e.target.closest('[data-done]'),u=e.target.closest('[data-undo]'); if(!d&&!u) return;
+  const k=(d||u).dataset[d?'done':'undo']; const td={...(cur.trackDone||{}),[k]:!!d};
+  if(d&&!confirm('تأكيد: أتمّ الطالب مسار «'+TRACKS.find(t=>t.k===k).n+'» في هذا المستوى؟')) return;
+  try{ await updateDoc(doc(db,'students',cur.id),{trackDone:td}); cur.trackDone=td; drawDone(); toast(d?'سُجّل إتمام المسار':'أُلغي الإتمام'); }
+  catch(ex){ toast('تعذّر الحفظ',true); }
+};
+$('fClose').onclick=()=>$('dFile').close();
+</script>
+</body>
+</html>

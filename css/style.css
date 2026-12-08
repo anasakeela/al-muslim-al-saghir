@@ -31,3 +31,4 @@ textarea{font:inherit;font-size:16px;border:1px solid #C9D0CC;border-radius:10px
 .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink);font-weight:500}
 .btn.danger{background:#fff;border:1px solid #F0C9C9;color:var(--bad);font-weight:500}
 .muted{color:var(--mute)}.small{font-size:13px}
+[hidden]{display:none!important}

@@ -30,6 +30,25 @@ service cloud.firestore {
         resource.data.guardianUid == request.auth.uid ||
         (hasRole('teacher') && request.auth.uid in resource.data.teacherIds)
       );
+      // المعلم يؤشّر على إتمام مساراته ويحدّث تاريخ آخر رصد فقط
+      allow update: if hasRole('teacher') && request.auth.uid in resource.data.teacherIds
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trackDone','lastSession']);
+    }
+
+    // الجلسات: يكتبها المعلم لطلابه، ويقرؤها معلمو الطالب وولي أمره والطالب نفسه
+    match /sessions/{id} {
+      allow read: if signedIn() && (
+        request.auth.uid in resource.data.teacherIds ||
+        resource.data.guardianUid == request.auth.uid ||
+        resource.data.studentUid == request.auth.uid
+      );
+      allow create: if hasRole('teacher') && request.resource.data.teacherId == request.auth.uid
+        && request.auth.uid in get(/databases/$(database)/documents/students/$(request.resource.data.studentId)).data.teacherIds;
+      allow update, delete: if hasRole('teacher') && resource.data.teacherId == request.auth.uid;
+    }
+
+    match /settings/{id} {
+      allow read: if signedIn();
     }
 
     match /halaqat/{hid} {
