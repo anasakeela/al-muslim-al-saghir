@@ -45,6 +45,8 @@
 .quote p{margin:18px 0 0;line-height:1.9}.quote span{font-size:13px;color:var(--mute)}.quote b{font-size:14px;color:var(--gd)}
 .lands{background:var(--g);color:#fff;border-radius:18px;padding:26px 22px;text-align:center;position:relative;overflow:hidden}
 .lands::after{content:"";position:absolute;inset:auto -40px -60px auto;width:180px;height:180px;border-radius:50%;border:24px solid rgba(201,166,70,.18)}
+.minimap{max-width:560px;margin:0 auto 6px;position:relative;z-index:1;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 45%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 45%,transparent 100%)}
+.minimap svg{width:100%;height:auto;display:block}
 .lands small{color:var(--gold);font-weight:700;font-size:14px}.lands h2{color:#fff;font-size:26px;margin:4px 0 6px}.lands p{margin:0 0 14px;opacity:.9;font-size:15px}
 .cchips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;position:relative;z-index:1}
 .cchips span{font-size:17px;font-weight:700;padding:5px 18px;border-radius:99px;background:rgba(255,255,255,.12);border:1px solid rgba(201,166,70,.55)}
@@ -106,6 +108,7 @@
     <div class="lands">
       <small>من بلادٍ شتّى</small>
       <h2>يجمعنا كتاب الله</h2>
+      <div class="minimap" id="mapBox" hidden><svg id="map" viewBox="0 0 600 300" aria-hidden="true"></svg></div>
       <p>يتعلّم معنا أبناؤنا من:</p>
       <div class="cchips" id="cList"></div>
     </div>
@@ -156,7 +159,36 @@ if(P){
   if(P.teachers?.length){ $('tGrid').innerHTML=P.teachers.map(t=>`<div class="card tcard">${avatar(t.name,t.photo)}<b>${esc(t.name)}</b></div>`).join(''); $('pTeachers').classList.add('on'); }
   if(P.testimonials?.length){ $('qList').innerHTML=P.testimonials.map(q=>`<div class="card quote"><p>${esc(q.text)}</p><div><b>${esc(q.name)}</b>${q.role?`<br><span>${esc(q.role)}</span>`:''}</div></div>`).join(''); $('pQuotes').classList.add('on'); }
   const cs=P.countries||[];
-  if(cs.length){ $('cList').innerHTML=cs.map(c=>`<span>${esc(c.name)}</span>`).join(''); $('pStudents').classList.add('on'); }
+  if(cs.length){ $('cList').innerHTML=cs.map(c=>`<span>${esc(c.name)}</span>`).join(''); $('pStudents').classList.add('on'); drawMap(cs.map(c=>c.name)); }
+}
+async function drawMap(names){
+  try{
+    const { COUNTRIES } = await import('./js/countries.js');
+    const codes=new Set(COUNTRIES.filter(([n])=>names.includes(n)).map(([,c])=>c));
+    if(!codes.size) return;
+    const load=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);});
+    await load('https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js');
+    await load('https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js');
+    await load('https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js');
+    const topo=await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json').then(r=>r.json());
+    const land=topojson.feature(topo,topo.objects.countries).features.filter(f=>f.id!=='010');
+    const on=land.filter(f=>codes.has(f.id));
+    // دول صغيرة لا تظهر في الخريطة المبسطة فتُرسم كنقطة
+    const DOTS={'048':[50.55,26.07],'702':[103.82,1.35],'462':[73.5,4.2],'174':[43.3,-11.7]};
+    const dots=[...codes].filter(c=>!land.some(f=>f.id===c)&&DOTS[c]).map(c=>DOTS[c]);
+    const feats=[...on,...dots.map(d=>({type:'Feature',geometry:{type:'Point',coordinates:d}}))];
+    // نقرّب الخريطة على منطقة الدول المختارة، بحدّ أدنى للمساحة
+    let [[x0,y0],[x1,y1]]=feats.length?d3.geoBounds({type:'FeatureCollection',features:feats}):[[-20,0],[60,50]];
+    if(x1<x0) { x0=-180; x1=180; }
+    const cx=(x0+x1)/2, cy=(y0+y1)/2, w=Math.max(x1-x0,70)*1.75, h=Math.max(y1-y0,30)*1.75;
+    const box={type:'MultiPoint',coordinates:[[cx-w/2,Math.max(cy-h/2,-80)],[cx+w/2,Math.min(cy+h/2,82)]]};
+    const proj=d3.geoEqualEarth().fitExtent([[10,10],[590,290]],box);
+    const path=d3.geoPath(proj);
+    $('map').innerHTML=land.map(f=>`<path d="${path(f)}" fill="${codes.has(f.id)?'#C9A646':'rgba(255,255,255,.16)'}"/>`).join('')
+      +on.map(f=>{const a=path.area(f);if(a>40)return '';const [x,y]=path.centroid(f);return isNaN(x)?'':`<circle cx="${x}" cy="${y}" r="4.5" fill="#C9A646" stroke="#0F6B4F" stroke-width="1.5"/>`;}).join('')
+      +dots.map(d=>{const [x,y]=proj(d);return `<circle cx="${x}" cy="${y}" r="4.5" fill="#C9A646" stroke="#0F6B4F" stroke-width="1.5"/>`;}).join('');
+    $('mapBox').hidden=false;
+  }catch(e){}
 }
 </script>
 </body>
