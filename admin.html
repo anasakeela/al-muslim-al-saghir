@@ -159,7 +159,6 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
     </div>
     <h2>وصلنا إلى</h2>
     <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-      <label class="row" style="flex-direction:row;font-weight:400"><input type="checkbox" id="pubCount" style="width:22px;min-height:22px;flex:none"><span>إظهار عدد الطلاب والمعلمين</span></label>
       <div class="row" style="justify-content:space-between"><b>الدول التي وصلنا إليها</b><button class="btn ghost sm" id="cAuto">تحديد تلقائي من بيانات الطلاب</button></div>
       <div class="cgrid" id="cGrid"></div>
     </div>
@@ -677,7 +676,6 @@ function renderPublic(){
   pubC=pubC||new Set((PUB.countries||[]).map(c=>c.name));
   $('pubTeachers').innerHTML=teachers().length?teachers().map(t=>`<label class="pubt"><input type="checkbox" data-pt="${t.id}" ${pubT.has(t.id)?'checked':''}>${avatar(t.name,photoOf(t.id))}<span>${esc(t.name)}</span>${photoOf(t.id)?'':'<span class="chip gray">بلا صورة</span>'}</label>`).join(''):'<div class="empty">أضف المعلمين أولاً.</div>';
   $('tsList').innerHTML=pubTs.map((x,i)=>`<div class="item"><div><div>«${esc(x.text)}»</div><div class="s">${esc(x.name)}${x.role?' · '+esc(x.role):''}</div></div><button class="btn danger sm" data-tsx="${i}">حذف</button></div>`).join('');
-  $('pubCount').checked=PUB.showCount!==false;
   $('cGrid').innerHTML=COUNTRIES.map(([n])=>`<label><input type="checkbox" data-c="${esc(n)}" ${pubC.has(n)?'checked':''}>${esc(n)}</label>`).join('');
 }
 $('pubTeachers').onchange=e=>{const id=e.target.dataset.pt;if(id){e.target.checked?pubT.add(id):pubT.delete(id);}};
@@ -687,12 +685,10 @@ $('tsList').onclick=e=>{const x=e.target.closest('[data-tsx]');if(x){pubTs.splic
 $('cAuto').onclick=()=>{let n=0;S.students.forEach(s=>{const c=matchCountry(s.country);if(c&&!pubC.has(c)){pubC.add(c);n++;}});renderPublic();toast(n?`أُضيفت ${n} دولة من بيانات الطلاب`:'لا توجد دول جديدة في بيانات الطلاب');};
 $('pubSave').onclick=async()=>{
   const st=S.students.filter(s=>s.status!=='archived');
-  const counts={}; st.forEach(s=>{const c=matchCountry(s.country);if(c)counts[c]=(counts[c]||0)+1;});
   const data={
     teachers:teachers().filter(t=>pubT.has(t.id)).map(t=>({id:t.id,name:t.name,photo:photoOf(t.id)||''})),
     testimonials:pubTs,
-    showCount:$('pubCount').checked, studentCount:st.length, teacherCount:teachers().length,
-    countries:COUNTRIES.filter(([n])=>pubC.has(n)).map(([name,code])=>({name,code,students:counts[name]||0})),
+    countries:COUNTRIES.filter(([n])=>pubC.has(n)).map(([name])=>({name})),
     updatedAt:serverTimestamp()
   };
   if(JSON.stringify(data).length>900000) return toast('حجم الصور كبير، قلّل عدد المعلمين الظاهرين',true);
