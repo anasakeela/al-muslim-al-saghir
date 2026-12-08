@@ -9,7 +9,7 @@ const byDate = (a, b) => (b.date || "").localeCompare(a.date || "") || (b.create
 export async function loadStudentData(st, me) {
   const key = me.role === "student" ? "studentUid" : me.role === "guardian" ? "guardianUid" : null;
   const qs = (c, extra = []) => key ? query(collection(db, c), where("studentId", "==", st.id), where(key, "==", me.uid), ...extra) : query(collection(db, c), where("studentId", "==", st.id), ...extra);
-  const msgQ = me.role === "supervisor" ? query(collection(db, "messages"), where("studentId", "==", st.id)) : query(collection(db, "messages"), where("studentId", "==", st.id), where("participants", "array-contains", me.uid));
+  const msgQ = (me.role === "supervisor" || me.role === "viewer") ? query(collection(db, "messages"), where("studentId", "==", st.id)) : query(collection(db, "messages"), where("studentId", "==", st.id), where("participants", "array-contains", me.uid));
   const [ss, rs, ms, mats, qz] = await Promise.all([
     getDocs(qs("sessions")).catch(() => ({ docs: [] })),
     getDocs(qs("quizResults")).catch(() => ({ docs: [] })),

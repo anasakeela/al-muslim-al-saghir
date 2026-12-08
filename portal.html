@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <style id="pcss"></style>
+<style>.ro #sendForm,.ro [data-quiz]{display:none!important}.hero2 .pic+div{flex:1}.hero2 .pic{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.6);flex:none}</style>
 </head>
 <body>
 <header class="head"><div class="wrap">
@@ -36,7 +37,7 @@
 
 <script type="module">
 import { db } from "./js/firebase.js";
-import { guard, logout, esc, $, toast } from "./js/common.js";
+import { guard, logout, esc, $, toast, isOverseer } from "./js/common.js";
 import { PORTAL_CSS, loadStudentData, summaryHTML, sessionsHTML, materialsHTML, quizzesHTML, messagesHTML, sendMessage, runQuiz } from "./js/portal.js";
 import { collection, query, where, getDocs, getDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -44,17 +45,17 @@ $('pcss').textContent=PORTAL_CSS;
 $('out').onclick=logout;
 let ME=null, kids=[], cur=null, data=null, view='sum';
 
-guard(['guardian','student'],async(p)=>{
-  ME=p;
+guard(['guardian','student','viewer'],async(p)=>{
+  ME=p; if(p.role==='viewer') document.body.classList.add('ro');
   const sid=new URLSearchParams(location.search).get('sid');
   let q;
-  if(p.role==='supervisor'){ $('toAdmin').hidden=false; if(!sid) return location.replace('admin.html'); const d=await getDoc(doc(db,'students',sid)); kids=d.exists()?[{id:d.id,...d.data()}]:[]; }
+  if(isOverseer(p)){ $('toAdmin').hidden=false; if(!sid) return location.replace('admin.html'); const d=await getDoc(doc(db,'students',sid)); kids=d.exists()?[{id:d.id,...d.data()}]:[]; }
   else{
     q=p.role==='student'?query(collection(db,'students'),where('uid','==',p.uid)):query(collection(db,'students'),where('guardianUid','==',p.uid));
     kids=(await getDocs(q)).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   }
   $('title').textContent=p.role==='student'?'صفحتي':p.role==='guardian'?'متابعة الأبناء':'صفحة الطالب';
-  $('hello').textContent=(p.role==='supervisor'?'عرض المشرف · ':'مرحباً ')+(p.role==='student'?(kids[0]?.name||p.name||''):(p.name||''));
+  $('hello').textContent=(isOverseer(p)?'عرض المشرف · ':'مرحباً ')+(p.role==='student'?(kids[0]?.name||p.name||''):(p.name||''));
   $('loading').remove();
   if(!kids.length){ $('v-sum').innerHTML='<div class="card empty">لا توجد بيانات طالب مرتبطة بهذا الحساب بعد. تواصل مع المشرف.</div>'; return; }
   if(kids.length>1) $('kids').innerHTML=kids.map(k=>`<button data-k="${k.id}">${esc(k.name)}</button>`).join('');
@@ -68,10 +69,12 @@ async function pick(id){
   document.querySelectorAll('#kids button').forEach(b=>b.classList.toggle('on',b.dataset.k===id));
   ['sum','ses','mat','quiz','msg'].forEach(v=>$('v-'+v).innerHTML='<p class="muted">جارٍ التحميل…</p>');
   data=await loadStudentData(cur,ME);
+  try{ const ph=await getDoc(doc(db,'photos',cur.id)); data.photo=ph.exists()?ph.data().data:''; }catch(e){ data.photo=''; }
   draw();
 }
 function draw(){
   $('v-sum').innerHTML=(kids.length>1||ME.role!=='student'?`<h2 style="margin:0">${esc(cur.name)}</h2>`:'')+summaryHTML(cur,data);
+  if(data.photo){ const h=document.querySelector('.hero2'); h.insertAdjacentHTML('afterbegin',`<img class="pic" src="${data.photo}" alt="">`); }
   $('v-ses').innerHTML=sessionsHTML(data);
   $('v-mat').innerHTML=materialsHTML(data);
   $('v-quiz').innerHTML=quizzesHTML(data,ME.role==='student');

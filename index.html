@@ -95,6 +95,7 @@
       <a href="https://wa.me/970597198376" class="btn out">تواصل معنا عبر واتساب</a>
     </div>
   </section>
+  <section class="sec" id="share"></section>
 </main>
 <footer>منصة المسلم الصغير · إشراف أ. أنس حسام عكيلة – غزة، فلسطين</footer>
 
@@ -111,6 +112,10 @@ const juz=['30–28','27–25','24–20','19–15','14–10','9–5','4–1'];
 const ord=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع'];
 document.getElementById('levels').innerHTML=ord.map((o,i)=>`<div><b>المستوى ${o}</b><span>الأجزاء ${juz[i]}</span></div>`).join('')+'<p>مدة كل مستوى 3 أشهر، ولا يكتمل إلا بإتمام مساراته الخمسة.</p>';
 }
+</script>
+<script type="module">
+import { shareBox } from "./js/common.js";
+document.getElementById('share').innerHTML=shareBox('منصة «المسلم الصغير» لحفظ القرآن الكريم كاملاً في سبعة مستويات، للناشئة من 8 إلى 18 سنة، مع متابعة المعلمين وأولياء الأمور:');
 </script>
 </body>
 </html>

@@ -42,6 +42,7 @@ onAuthStateChanged(auth,async u=>{
     try{ const s=await getDoc(doc(db,'users',u.uid)); if(s.exists()){ role=s.data().role||''; name=s.data().name||name; } }catch(e){}
   }
   if(role==='teacher') return location.replace('teacher.html');
+  if(role==='viewer') return location.replace('admin.html');
   if(role==='guardian'||role==='student') return location.replace('portal.html');
   $('who').textContent='أهلاً'+(name?'، '+name:'');
   $('role').textContent=names[role]||'حساب بلا دور بعد';

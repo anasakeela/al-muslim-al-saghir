@@ -39,6 +39,9 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .cred{background:var(--gl);border-radius:12px;padding:14px;font-size:15px;line-height:2}
 .cred code{direction:ltr;unicode-bidi:isolate;font-family:inherit;font-weight:700;background:#fff;padding:1px 8px;border-radius:6px}
 .req{padding:16px;display:flex;flex-direction:column;gap:8px}
+.ro #addStudent,.ro #addTeacher,.ro #addViewer,.ro #addHalaqa,.ro #addMat,.ro #addQuiz,.ro [data-ed],.ro [data-del],.ro [data-cr],.ro [data-tcr],.ro [data-tdel],.ro [data-hed],.ro [data-hdel],.ro [data-med],.ro [data-mdel],.ro [data-qed],.ro [data-qdel],.ro [data-ap],.ro [data-back],.ro #apList label,.ro [data-tph],.ro [data-v=requests],.ro [data-v=settings],.ro [data-v=export]{display:none!important}
+.item .who{display:flex;gap:12px;align-items:center}
+.phbox{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.phbox img,.phbox .av{width:72px;height:72px}
 </style>
 </head>
 <body>
@@ -92,6 +95,8 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <section class="view" id="v-teachers">
     <div class="bar2"><span class="muted small">كل معلم يدخل باسم مستخدم وكلمة مرور تُرسل له عبر واتساب.</span><button class="btn pri sm" id="addTeacher">+ إضافة معلم</button></div>
     <div class="card list" id="teacherList"></div>
+    <div class="bar2"><span class="muted small"><b>حسابات الاطلاع:</b> مشرف يرى الطلاب والإنجاز والسجلات دون أي صلاحية تعديل.</span><button class="btn out sm" id="addViewer">+ حساب اطلاع</button></div>
+    <div class="card list" id="viewerList"></div>
   </section>
 
   <!-- الحلقات -->
@@ -162,6 +167,11 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
     <label>واتساب<input id="sGPhone" type="tel" dir="ltr" style="text-align:right" placeholder="+970..."></label>
     <div class="small muted">إن كان لولي الأمر حساب سابق بنفس الرقم، يُضاف الابن إلى حسابه نفسه.</div>
   </fieldset>
+  <div>
+    <div style="font-weight:700;margin-bottom:6px">صورة الطالب (اختيارية)</div>
+    <div class="phbox"><div id="sPhPrev"></div><label class="btn ghost sm" style="flex-direction:row;cursor:pointer">اختيار صورة<input type="file" id="sPhoto" accept="image/*" hidden></label><button type="button" class="btn danger sm" id="sPhDel" hidden>حذف الصورة</button></div>
+    <label class="row" style="flex-direction:row;font-weight:400;margin-top:8px"><input type="checkbox" id="sPhOk" style="width:22px;min-height:22px;flex:none"><span>وافق ولي الأمر على حفظ صورة ابنه داخل المنصة فقط.</span></label>
+  </div>
   <label>ملاحظات<textarea id="sNotes" rows="2"></textarea></label>
   <div class="msg" id="sMsg"></div>
   <div class="row"><button class="btn pri" id="sSave" value="x" style="flex:1">حفظ</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
@@ -169,8 +179,8 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 
 <!-- نافذة المعلم -->
 <dialog id="dTeacher"><form class="dlg" method="dialog" id="fTeacher" novalidate>
-  <h3>إضافة معلم</h3>
-  <label>اسم المعلم<input id="tName"></label>
+  <h3 id="tTitle">إضافة معلم</h3>
+  <label><span id="tNameLbl">اسم المعلم</span><input id="tName"></label>
   <label>واتساب<input id="tPhone" type="tel" dir="ltr" style="text-align:right" placeholder="+970..."></label>
   <div class="msg" id="tMsg"></div>
   <div class="row"><button class="btn pri" id="tSave" style="flex:1">إنشاء الحساب</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
@@ -209,6 +219,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <div class="row"><button class="btn pri" id="qSave" style="flex:1">حفظ الاختبار</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
 </form></dialog>
 
+<input type="file" id="tPhoto" accept="image/*" hidden>
 <!-- نافذة بيانات الدخول -->
 <dialog id="dCred"><div class="dlg">
   <h3 id="credTitle">تم إنشاء الحساب</h3>
@@ -219,7 +230,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 
 <script type="module">
 import { db, auth } from "./js/firebase.js";
-import { guard, logout, esc, $, toast, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js";
+import { guard, logout, esc, $, toast, avatar, compressImage, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js";
 import { collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const S={users:[],students:[],halaqat:[],requests:[]};
@@ -227,22 +238,26 @@ let editingId=null, fromRequest=null, credText='';
 
 $('out').onclick=logout;
 
-guard([],async(p)=>{
-  if(p.role!=='supervisor') return location.replace('app.html');
-  $('me').textContent=p.name;
+let RO=false;
+guard(['viewer'],async(p)=>{
+  RO=p.role==='viewer';
+  if(RO){ document.body.classList.add('ro'); document.querySelector('.head b').textContent='لوحة الاطلاع'; if(['#requests','#settings','#export'].includes(location.hash)) location.hash='#home'; }
+  $('me').textContent=p.name||'';
   await loadAll();
   $('loading').remove();
   route();
 });
 
 async function loadAll(){
-  const names=['users','students','halaqat','requests','materials','quizzes'];
+  const names=['users','students','halaqat','requests','materials','quizzes','photos'];
   const gs=await getDoc(doc(db,'settings','main')).catch(()=>null); S.grades=gs?.exists?.()?gs.data().grades:null;
-  const snaps=await Promise.all(names.map(n=>getDocs(collection(db,n))));
+  const snaps=await Promise.all(names.map(n=>getDocs(collection(db,n)).catch(()=>({docs:[]}))));
   names.forEach((n,i)=>S[n]=snaps[i].docs.map(d=>({id:d.id,...d.data()})));
   S.requests.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
   renderAll();
 }
+const photoOf=id=>(S.photos||[]).find(x=>x.id===id)?.data||'';
+const viewers=()=>S.users.filter(u=>u.role==='viewer');
 const teachers=()=>S.users.filter(u=>u.role==='teacher').sort((a,b)=>a.name.localeCompare(b.name,'ar'));
 const tName=id=>S.users.find(u=>u.id===id)?.name||'—';
 const hName=id=>S.halaqat.find(h=>h.id===id)?.name||'بلا حلقة';
@@ -307,8 +322,8 @@ function renderStudents(){
     .filter(s=>!f||(f==='-'?!s.halaqaId:s.halaqaId===f))
     .sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   $('studentList').innerHTML=list.length?list.map(s=>`<div class="item">
-    <div><div class="t">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''}</div>
-    <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · ${esc(hName(s.halaqaId))} · <bdi>${esc(s.username||'')}</bdi></div></div>
+    <div class="who">${avatar(s.name,photoOf(s.id))}<div><div class="t">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''}</div>
+    <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · ${esc(hName(s.halaqaId))} · <bdi>${esc(s.username||'')}</bdi></div></div></div>
     <div class="row"><a class="btn ghost sm" href="portal.html?sid=${s.id}">صفحته</a><button class="btn ghost sm" data-cr="${s.id}">بيانات الدخول</button><button class="btn ghost sm" data-ed="${s.id}">تعديل</button><button class="btn danger sm" data-del="${s.id}">حذف</button></div>
   </div>`).join(''):'<div class="empty">لا يوجد طلاب'+(q||f?' بهذا البحث':' بعد')+'.</div>';
 }
@@ -356,6 +371,8 @@ function openStudent(id,req){
   $('sGPhone').value=s.guardianPhone||req?.phone||'';
   $('gBox').disabled=!!id;
   $('sNotes').value=s.notes||req?.notes||'';
+  phData=undefined; const ph=id?photoOf(id):(req?.photo||''); if(!id&&ph) phData=ph;
+  $('sPhOk').checked=!!ph&&(!!id||!!req?.photoConsent); drawPh(ph);
   $('sMsg').className='msg';$('sSave').disabled=false;$('sSave').textContent='حفظ';
   $('dStudent').showModal();
 }
@@ -372,10 +389,12 @@ $('fStudent').addEventListener('submit',async e=>{
   $('sSave').disabled=true;$('sSave').textContent='جارٍ الحفظ…';
   try{
     if(editingId){
+      if(phData&&!$('sPhOk').checked){ $('sSave').disabled=false;$('sSave').textContent='حفظ'; return err('لا تُحفظ الصورة إلا بموافقة ولي الأمر.'); }
       await updateDoc(doc(db,'students',editingId),data);
-      Object.assign(S.students.find(x=>x.id===editingId),data);
+      const so=S.students.find(x=>x.id===editingId); Object.assign(so,data); await savePhoto(so);
       $('dStudent').close(); renderAll(); toast('حُفظت التعديلات'); return;
     }
+    if(phData&&!$('sPhOk').checked){ $('sSave').disabled=false;$('sSave').textContent='حفظ'; return err('لا تُحفظ الصورة إلا بموافقة ولي الأمر.'); }
     const gName=$('sGName').value.trim(),gPhone=$('sGPhone').value.trim();
     if(gName.length<3||cleanPhone(gPhone).length<9){ $('sSave').disabled=false;$('sSave').textContent='حفظ'; return err('اكتب اسم ولي الأمر ورقم واتساب صحيحاً.'); }
     // ولي الأمر: حساب موجود بنفس الرقم أو حساب جديد
@@ -393,6 +412,7 @@ $('fStudent').addEventListener('submit',async e=>{
     await setDoc(doc(db,'users',r.uid),{role:'student',name,username:r.username,studentId:sRef.id,createdAt:serverTimestamp()});
     await setDoc(doc(db,'secrets',r.uid),{username:r.username,password:sPass});
     await updateDoc(doc(db,'users',g.id),{children:arrayUnion(sRef.id)});
+    await savePhoto({id:sRef.id,uid:r.uid,guardianUid:g.id,teacherIds:data.teacherIds});
     if(fromRequest){ await updateDoc(doc(db,'requests',fromRequest.id),{status:'accepted',studentId:sRef.id}); fromRequest.status='accepted'; }
     $('dStudent').close();
     await loadAll();
@@ -515,14 +535,37 @@ $('saveGrades').onclick=async()=>{
   await setDoc(doc(db,'settings','main'),{grades:g},{merge:true}); S.grades=g; gradeDraft=null; renderGrades(); toast('حُفظ جدول التقدير');
 };
 
+
+// الصور
+let phData=undefined, phTarget=null;
+function drawPh(src){ $('sPhPrev').innerHTML=avatar($('sName').value,src); $('sPhDel').hidden=!src; }
+$('sPhoto').onchange=async()=>{ try{ phData=await compressImage($('sPhoto').files[0]); drawPh(phData); }catch(e){ toast(e.message,true); } };
+$('sPhDel').onclick=()=>{ phData=null; $('sPhOk').checked=false; drawPh(''); };
+async function savePhoto(st){
+  const ref=doc(db,'photos',st.id);
+  if(phData===null){ await deleteDoc(ref).catch(()=>{}); S.photos=(S.photos||[]).filter(x=>x.id!==st.id); return; }
+  const meta={kind:'student',studentUid:st.uid||null,guardianUid:st.guardianUid||null,teacherIds:st.teacherIds||[]};
+  if(typeof phData==='string'){ await setDoc(ref,{...meta,data:phData}); S.photos=[...(S.photos||[]).filter(x=>x.id!==st.id),{id:st.id,...meta,data:phData}]; }
+  else if(photoOf(st.id)){ await updateDoc(ref,{teacherIds:meta.teacherIds}).catch(()=>{}); }
+}
+$('tPhoto').onchange=async()=>{
+  try{ const d=await compressImage($('tPhoto').files[0]); await setDoc(doc(db,'photos',phTarget),{kind:'teacher',data:d}); await loadAll(); toast('حُفظت الصورة'); }
+  catch(e){ toast(e.message||'تعذّر حفظ الصورة',true); }
+};
+
 // المعلمون
 function renderTeachers(){
   const st=S.students.filter(s=>s.status!=='archived');
+  $('viewerList').innerHTML=viewers().length?viewers().map(v=>`<div class="item"><div><div class="t">${esc(v.name)}</div><div class="s"><bdi>${esc(v.username)}</bdi> · <bdi>${esc(v.phone)}</bdi></div></div>
+    <div class="row"><button class="btn ghost sm" data-tcr="${v.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${v.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا توجد حسابات اطلاع.</div>';
   $('teacherList').innerHTML=teachers().length?teachers().map(t=>`<div class="item">
-    <div><div class="t">${esc(t.name)}</div><div class="s"><bdi>${esc(t.username)}</bdi> · <bdi>${esc(t.phone)}</bdi> · ${st.filter(s=>(s.teacherIds||[]).includes(t.id)).length} طالباً</div></div>
-    <div class="row"><button class="btn ghost sm" data-tcr="${t.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${t.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا يوجد معلمون بعد.</div>';
+    <div class="who">${avatar(t.name,photoOf(t.id))}<div><div class="t">${esc(t.name)}</div><div class="s"><bdi>${esc(t.username)}</bdi> · <bdi>${esc(t.phone)}</bdi> · ${st.filter(s=>(s.teacherIds||[]).includes(t.id)).length} طالباً</div></div></div>
+    <div class="row"><button class="btn ghost sm" data-tph="${t.id}">الصورة</button><button class="btn ghost sm" data-tcr="${t.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${t.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا يوجد معلمون بعد.</div>';
 }
-$('addTeacher').onclick=()=>{$('tName').value='';$('tPhone').value='';$('tMsg').className='msg';$('tSave').disabled=false;$('tSave').textContent='إنشاء الحساب';$('dTeacher').showModal();};
+let tMode='teacher';
+function openT(mode){tMode=mode;$('tTitle').textContent=mode==='viewer'?'إضافة حساب اطلاع':'إضافة معلم';$('tNameLbl').textContent=mode==='viewer'?'اسم المشرف المطّلع':'اسم المعلم';$('tName').value='';$('tPhone').value='';$('tMsg').className='msg';$('tSave').disabled=false;$('tSave').textContent='إنشاء الحساب';$('dTeacher').showModal();}
+$('addViewer').onclick=()=>openT('viewer');
+$('addTeacher').onclick=()=>openT('teacher');
 $('fTeacher').addEventListener('submit',async e=>{
   if(e.submitter?.value==='cancel') return;
   e.preventDefault();
@@ -530,20 +573,23 @@ $('fTeacher').addEventListener('submit',async e=>{
   if(name.length<3||cleanPhone(phone).length<9){m.className='msg err';m.textContent='اكتب الاسم ورقم واتساب صحيحاً.';return;}
   $('tSave').disabled=true;$('tSave').textContent='جارٍ الإنشاء…';
   try{
-    const pass=genPass(); const r=await createUniqueLogin('mu',pass);
-    await setDoc(doc(db,'users',r.uid),{role:'teacher',name,username:r.username,phone,createdAt:serverTimestamp()});
+    const pass=genPass(); const r=await createUniqueLogin(tMode==='viewer'?'mt':'mu',pass);
+    await setDoc(doc(db,'users',r.uid),{role:tMode,name,username:r.username,phone,createdAt:serverTimestamp()});
     await setDoc(doc(db,'secrets',r.uid),{username:r.username,password:pass});
     $('dTeacher').close(); await loadAll();
-    showCred(phone,`السلام عليكم ${name}\nبيانات دخولك معلماً في منصة المسلم الصغير\n${SITE}\n\nاسم المستخدم: ${r.username}\nكلمة المرور: ${pass}`);
+    showCred(phone,`السلام عليكم ${name}\nبيانات دخولك ${tMode==='viewer'?'مشرفاً مطّلعاً':'معلماً'} في منصة المسلم الصغير\n${SITE}\n\nاسم المستخدم: ${r.username}\nكلمة المرور: ${pass}`);
   }catch(ex){m.className='msg err';m.textContent='تعذّر الإنشاء: '+(ex.message||'');$('tSave').disabled=false;$('tSave').textContent='إنشاء الحساب';}
 });
 $('teacherList').onclick=async e=>{
+  const ph=e.target.closest('[data-tph]'); if(ph){ phTarget=ph.dataset.tph; $('tPhoto').value=''; return $('tPhoto').click(); }
   const c=e.target.closest('[data-tcr]'); if(c) return showTeacherCred(c.dataset.tcr);
   const b=e.target.closest('[data-tdel]'); if(!b) return;
   const t=S.users.find(u=>u.id===b.dataset.tdel);
-  if(!confirmBox(`إيقاف حساب المعلم «${t.name}»؟ لن يستطيع الدخول، وتبقى سجلات طلابه.`)) return;
+  if(!confirmBox(t.role==='viewer'?`إيقاف حساب الاطلاع «${t.name}»؟`:`إيقاف حساب المعلم «${t.name}»؟ لن يستطيع الدخول، وتبقى سجلات طلابه.`)) return;
   await deleteDoc(doc(db,'users',t.id)); await loadAll(); toast('أُوقف حساب المعلم');
 };
+
+$('viewerList').onclick=e=>$('teacherList').onclick(e);
 
 // الحلقات
 let editingH=null;
@@ -591,7 +637,7 @@ async function showStudentCred(id){
 }
 async function showTeacherCred(id){
   const t=S.users.find(u=>u.id===id); const sec=await secretOf(id);
-  showCred(t.phone,`السلام عليكم ${t.name}\nبيانات دخولك معلماً في منصة المسلم الصغير\n${SITE}\n\n${passLine(sec,t.username)}`,'بيانات الدخول');
+  showCred(t.phone,`السلام عليكم ${t.name}\nبيانات دخولك ${t.role==='viewer'?'مشرفاً مطّلعاً':'معلماً'} في منصة المسلم الصغير\n${SITE}\n\n${passLine(sec,t.username)}`,'بيانات الدخول');
 }
 
 // بيانات الدخول بعد الإنشاء

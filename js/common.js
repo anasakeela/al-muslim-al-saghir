@@ -109,3 +109,42 @@ export const TRACK_PARTS = {
 };
 export const ATTEND = { present: "حاضر", late: "متأخر", excused: "بعذر", absent: "غائب" };
 export const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+// المشرف العام والمشرف المطّلع يريان كل الطلاب
+export const isOverseer = (p) => p.role === "supervisor" || p.role === "viewer";
+ROLE_NAMES.viewer = "مشرف مطّلع";
+
+// تصغير الصورة قبل حفظها (مربعة 240×240 بصيغة JPEG) حتى تبقى خفيفة على الخطة المجانية
+export function compressImage(file, size = 240, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) return reject(new Error("اختر ملف صورة"));
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = size;
+      const s = Math.min(img.width, img.height);
+      c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => reject(new Error("تعذّر قراءة الصورة"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+// صورة دائرية أو الحرف الأول من الاسم
+export const avatar = (name, photo, cls = "av") => photo ? `<img class="${cls}" src="${photo}" alt="">` : `<div class="${cls}">${esc((name || "؟").trim()[0] || "؟")}</div>`;
+
+// خانة «أرسل لزميلك الرابط»
+export function shareBox(text, url = SITE) {
+  const msg = `${text}\n${url}`;
+  return `<div class="card share"><b>أرسل لزميلك الرابط</b><span class="small muted">شارك المنصة مع من ينتفع بها، والدالّ على الخير كفاعله.</span>
+  <div class="row">
+    <a class="btn sm wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">واتساب</a>
+    <a class="btn sm tg" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}">تيليجرام</a>
+    <a class="btn sm fb" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}">فيسبوك</a>
+    <button class="btn sm ghost" type="button" data-copy="${esc(url)}">نسخ الرابط</button>
+  </div></div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copy]"); if (!b) return;
+  navigator.clipboard.writeText(b.dataset.copy).then(() => toast("نُسخ الرابط"), () => toast("تعذّر النسخ", true));
+});

@@ -19,7 +19,7 @@ main.wrap{padding-top:20px;padding-bottom:48px;display:flex;flex-direction:colum
 .meet{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--gl);border-color:#BFE0D2}
 .st{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .st .stop{display:flex;gap:12px;align-items:center}
-.av{width:44px;height:44px;border-radius:50%;background:var(--gl);color:var(--gd);display:grid;place-items:center;font-weight:700;flex:none}
+.ro [data-rec],.ro [data-done],.ro [data-undo],.ro #fSend{display:none!important}
 .st .n{font-weight:700}.st .s{font-size:13px;color:var(--mute)}
 .st .acts{display:flex;gap:8px;flex-wrap:wrap}
 .empty{padding:28px 16px;text-align:center;color:var(--mute)}
@@ -55,6 +55,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <input id="q" type="search" placeholder="ابحث باسم الطالب">
   <div class="chips" id="chips"></div>
   <div id="list" style="display:flex;flex-direction:column;gap:10px"></div>
+  <div id="share"></div>
 </main>
 
 <!-- تسجيل جلسة -->
@@ -85,26 +86,30 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 <script type="module">
 import { db } from "./js/firebase.js";
 import { messagesHTML, sendMessage } from "./js/portal.js";
-import { guard, logout, esc, $, toast, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js";
+import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-let ME=null, students=[], halaqat=[], grades=null, filter='all', cur=null, curTrack=null, att='present';
+let ME=null, students=[], halaqat=[], photos={}, grades=null, filter='all', cur=null, curTrack=null, att='present';
 const drafts={};
 $('out').onclick=logout;
 
-guard(['teacher'],async(p)=>{
+guard(['teacher','viewer'],async(p)=>{
   ME=p;
+  if(p.role==='viewer'){ document.body.classList.add('ro'); $('toAdmin').textContent='لوحة الاطلاع'; }
+  $('share').innerHTML=shareBox('منصة «المسلم الصغير» لحفظ القرآن الكريم كاملاً في سبعة مستويات، مع متابعة المعلمين وأولياء الأمور:');
   $('hello').textContent='مرحباً '+(p.name||'');
-  if(p.role==='supervisor') $('toAdmin').hidden=false;
-  const sq=p.role==='supervisor'?collection(db,'students'):query(collection(db,'students'),where('teacherIds','array-contains',p.uid));
-  const [ss,hs,gs]=await Promise.all([getDocs(sq),getDocs(collection(db,'halaqat')),getDoc(doc(db,'settings','main')).catch(()=>null)]);
+  if(isOverseer(p)) $('toAdmin').hidden=false;
+  const sq=isOverseer(p)?collection(db,'students'):query(collection(db,'students'),where('teacherIds','array-contains',p.uid));
+  const pq=isOverseer(p)?collection(db,'photos'):query(collection(db,'photos'),where('teacherIds','array-contains',p.uid));
+  const [ss,hs,gs,ps]=await Promise.all([getDocs(sq),getDocs(collection(db,'halaqat')),getDoc(doc(db,'settings','main')).catch(()=>null),getDocs(pq).catch(()=>({docs:[]}))]);
+  ps.docs.forEach(d=>photos[d.id]=d.data().data);
   students=ss.docs.map(d=>({id:d.id,...d.data()})).filter(s=>s.status!=='archived').sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   halaqat=hs.docs.map(d=>({id:d.id,...d.data()}));
   grades=gs?.exists?.()?gs.data().grades:null;
   $('loading').remove(); render();
 });
 
-const myTracks=s=>ME.role==='supervisor'?TRACKS:TRACKS.filter(t=>s.trackTeachers?.[t.k]===ME.uid);
+const myTracks=s=>isOverseer(ME)?TRACKS:TRACKS.filter(t=>s.trackTeachers?.[t.k]===ME.uid);
 const daysSince=ts=>ts?.seconds?Math.floor((Date.now()/1000-ts.seconds)/86400):null;
 const isLate=s=>{const d=daysSince(s.lastSession);return d===null||d>=7;};
 
@@ -117,7 +122,7 @@ function render(){
   $('list').innerHTML=list.length?list.map(s=>{
     const tr=myTracks(s).map(t=>t.n).join('، ')||'—';
     const d=daysSince(s.lastSession);
-    return `<div class="card st"><div class="stop"><div class="av">${esc(s.name.trim()[0]||'؟')}</div>
+    return `<div class="card st"><div class="stop">${avatar(s.name,photos[s.id])}
       <div style="flex:1"><div class="n">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''} ${isLate(s)?'<span class="chip warn">'+(d===null?'لم يُرصد بعد':'آخر رصد قبل '+d+' يوماً')+'</span>':''}</div>
       <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · مساراتي: ${esc(tr)}</div></div></div>
       <div class="acts"><button class="btn pri sm" data-rec="${s.id}">تسجيل جلسة</button><button class="btn ghost sm" data-file="${s.id}">الملف</button>
@@ -200,7 +205,7 @@ async function openFile(id){
   $('fName').textContent=cur.name; $('fSub').textContent=`المستوى ${LEVELS[(cur.level||1)-1]}`;
   drawDone(); $('fLog').innerHTML='<div class="muted small">جارٍ التحميل…</div>'; $('dFile').showModal(); loadMsgs();
   try{
-    const qy=ME.role==='supervisor'?query(collection(db,'sessions'),where('studentId','==',id)):query(collection(db,'sessions'),where('studentId','==',id),where('teacherIds','array-contains',ME.uid));
+    const qy=isOverseer(ME)?query(collection(db,'sessions'),where('studentId','==',id)):query(collection(db,'sessions'),where('studentId','==',id),where('teacherIds','array-contains',ME.uid));
     const ss=(await getDocs(qy)).docs.map(d=>d.data()).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,20);
     $('fLog').innerHTML=ss.length?ss.map(x=>`<div class="e"><div class="row" style="justify-content:space-between"><b>${esc(x.date)}</b><span class="chip ${x.attendance==='absent'?'warn':''}">${ATTEND[x.attendance]||''}</span></div>
       ${Object.entries(x.tracks||{}).map(([k,t])=>`<div>${esc(TRACKS.find(y=>y.k===k)?.n||k)}: ${t.parts.map(p=>esc([p.topic,p.from&&p.to?p.from+' – '+p.to:p.from].filter(Boolean).join(' '))).filter(Boolean).join('، ')} ${t.score!==null?`· <b>${t.score}</b> ${esc(t.grade)}`:''}</div>`).join('')}
@@ -222,7 +227,7 @@ $('fDone').onclick=async e=>{
 $('fClose').onclick=()=>$('dFile').close();
 async function loadMsgs(){
   try{
-    const qy=ME.role==='supervisor'?query(collection(db,'messages'),where('studentId','==',cur.id)):query(collection(db,'messages'),where('studentId','==',cur.id),where('participants','array-contains',ME.uid));
+    const qy=isOverseer(ME)?query(collection(db,'messages'),where('studentId','==',cur.id)):query(collection(db,'messages'),where('studentId','==',cur.id),where('participants','array-contains',ME.uid));
     const ms=(await getDocs(qy)).docs.map(d=>d.data()).sort((a,b)=>(a.createdAt?.seconds||0)-(b.createdAt?.seconds||0));
     const tmp=document.createElement('div'); tmp.innerHTML=messagesHTML({messages:ms},ME);
     $('fMsgs').innerHTML=tmp.querySelector('#msgs').innerHTML.replace('اكتب للمعلم أي سؤال أو ملاحظة.','');

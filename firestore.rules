@@ -18,6 +18,21 @@ service cloud.firestore {
       allow read, write: if isSupervisor();
     }
 
+    // المشرف المطّلع: يقرأ كل شيء عدا كلمات المرور وطلبات التسجيل، ولا يعدّل شيئاً
+    match /{col}/{docId} {
+      allow read: if hasRole('viewer') && !(col in ['secrets','requests']);
+    }
+
+    // الصور: صورة المعلم يراها كل من يدخل، وصورة الطالب يراها هو وولي أمره ومعلموه
+    match /photos/{id} {
+      allow read: if signedIn() && (
+        resource.data.kind == 'teacher' ||
+        resource.data.studentUid == request.auth.uid ||
+        resource.data.guardianUid == request.auth.uid ||
+        request.auth.uid in resource.data.teacherIds
+      );
+    }
+
     // كل مستخدم يقرأ ملفه فقط
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
@@ -88,7 +103,8 @@ service cloud.firestore {
       allow create: if request.resource.data.status == 'new'
         && request.resource.data.childName is string && request.resource.data.childName.size() < 121
         && request.resource.data.phone is string && request.resource.data.phone.size() < 21
-        && request.resource.data.keys().hasOnly(['childName','birth','sex','juz','notes','guardianName','relation','phone','country','status','createdAt']);
+        && request.resource.data.keys().hasOnly(['childName','birth','sex','juz','notes','guardianName','relation','phone','country','status','createdAt','photo','photoConsent'])
+        && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() < 90000));
     }
   }
 }
