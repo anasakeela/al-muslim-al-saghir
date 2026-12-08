@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    // المشرف العام: يطّلع على كل شيء ويعدّل كل شيء
+    function isSupervisor() {
+      return signedIn() && request.auth.token.email in ['anas.akeela2017@gmail.com'];
+    }
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function hasRole(r) {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && myRole() == r;
+    }
+
+    match /{document=**} {
+      allow read, write: if isSupervisor();
+    }
+
+    // كل مستخدم يقرأ ملفه فقط
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+    }
+
+    // الطالب: يقرؤه هو، وولي أمره، ومعلموه
+    match /students/{sid} {
+      allow read: if signedIn() && (
+        resource.data.uid == request.auth.uid ||
+        resource.data.guardianUid == request.auth.uid ||
+        (hasRole('teacher') && request.auth.uid in resource.data.teacherIds)
+      );
+    }
+
+    match /halaqat/{hid} {
+      allow read: if signedIn();
+    }
+
+    // نموذج «سجّل ابنك»: أي زائر يرسل طلباً، ولا يقرأ الطلبات إلا المشرف
+    match /requests/{rid} {
+      allow create: if request.resource.data.status == 'new'
+        && request.resource.data.childName is string && request.resource.data.childName.size() < 121
+        && request.resource.data.phone is string && request.resource.data.phone.size() < 21
+        && request.resource.data.keys().hasOnly(['childName','birth','sex','juz','notes','guardianName','relation','phone','country','status','createdAt']);
+    }
+  }
+}
