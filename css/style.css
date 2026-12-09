@@ -39,3 +39,6 @@ textarea{font:inherit;font-size:16px;border:1px solid #C9D0CC;border-radius:10px
 img.av,div.av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;background:var(--gl);color:var(--gd);display:grid;place-items:center;font-weight:700}
 .ro .w{display:none!important}
 .inst{margin-bottom:10px;background:var(--gl);border-color:#BFE0D2}
+.head .row{flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none}.head .row::-webkit-scrollbar{display:none}
+.head .row>*{flex:none}
+@media(max-width:600px){.head .wrap{flex-wrap:wrap;padding-top:8px;padding-bottom:8px;gap:6px}.head .row{width:100%}.head .row a,.head .row button,.head .hbtn,.head button{min-height:36px!important;padding:0 10px!important;font-size:13px!important}}

@@ -56,7 +56,7 @@
 <body>
 <header class="top"><div class="wrap">
   <div class="brand">المسلم الصغير</div>
-  <a href="login.html" class="btn out" style="min-height:42px">دخول</a>
+  <a href="login.html" class="btn out" style="min-height:42px" id="topLogin">دخول</a>
 </div></header>
 
 <section class="hero"><div class="wrap">
@@ -151,6 +151,9 @@ document.getElementById('share').innerHTML=installBox()+shareBox('منصة «ا�
 <script type="module">
 import { db } from "./js/firebase.js";
 import { esc, avatar } from "./js/common.js";
+import { auth } from "./js/firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+onAuthStateChanged(auth,u=>{ if(u){ const b=document.getElementById('topLogin'); b.textContent='لوحتي'; b.href='app.html'; } });
 import { getDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 const $=id=>document.getElementById(id);
 const P=await getDoc(doc(db,'public','home')).then(d=>d.exists()?d.data():null).catch(()=>null);
