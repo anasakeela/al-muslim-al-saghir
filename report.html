@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقرير المنصة – المسلم الصغير</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4F">
+<link rel="icon" href="icons/icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+@page{size:A4;margin:14mm 12mm}
+body{background:#E9ECEA}
+.tools{display:flex;gap:10px;justify-content:center;padding:16px}
+.page{max-width:900px;margin:0 auto 32px;background:#fff;padding:32px 36px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.rh{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--g);padding-bottom:10px;margin-bottom:18px}
+.rh h1{margin:0;font-size:24px;color:var(--gd)}.rh small{color:var(--mute)}
+h2{font-size:16px;color:var(--gd);margin:20px 0 8px;border-inline-start:4px solid #C9A646;padding-inline-start:8px}
+.k{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.k div{border:1px solid var(--line);border-radius:10px;padding:10px}.k b{display:block;font-size:22px;color:var(--g)}.k span{font-size:12px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{background:var(--gl);color:var(--gd);font-weight:700;text-align:start;padding:6px 8px}td{padding:6px 8px;border-bottom:1px solid #E6EAE8}td.n,th.n{text-align:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.muted{color:var(--mute)}
+@media print{body{background:#fff}.tools{display:none}.page{box-shadow:none;padding:0;max-width:none}h2{break-after:avoid}tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="tools"><button class="btn pri" onclick="window.print()">طباعة / حفظ PDF</button><a class="btn ghost" href="admin.html">رجوع</a></div>
+<div class="page" id="out"><p class="muted">جارٍ إعداد التقرير…</p></div>
+
+<script type="module">
+import { db } from "./js/firebase.js";
+import { guard, esc, $, TRACKS, LEVELS, STATUS } from "./js/common.js";
+import { computeStats } from "./js/stats.js";
+import { cycleEnd, fmtShort } from "./js/curriculum.js";
+import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+guard(['viewer'], async () => {
+  const S = {};
+  const names = ['users','students','halaqat','cycles','events'];
+  const snaps = await Promise.all(names.map(n => getDocs(collection(db, n)).catch(() => ({ docs: [] }))));
+  names.forEach((n, i) => S[n] = snaps[i].docs.map(d => ({ id: d.id, ...d.data() })));
+  const cut = new Date(Date.now() - 30 * 86400000);
+  const cutS = `${cut.getFullYear()}-${String(cut.getMonth() + 1).padStart(2, '0')}-${String(cut.getDate()).padStart(2, '0')}`;
+  S.sessions = (await getDocs(query(collection(db, 'sessions'), where('date', '>=', cutS))).catch(() => ({ docs: [] }))).docs.map(d => d.data());
+  const D = computeStats(S), K = D.kpi;
+  const hName = id => S.halaqat.find(h => h.id === id)?.name || 'بلا حلقة';
+  const now = new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+  const tbl = (head, rows, nCols = []) => `<table><thead><tr>${head.map((h, i) => `<th class="${nCols.includes(i) ? 'n' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map(r => `<tr>${r.map((c, i) => `<td class="${nCols.includes(i) ? 'n' : ''}">${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}" class="muted">لا بيانات.</td></tr>`}</tbody></table>`;
+  $('out').innerHTML = `
+  <div class="rh"><div><h1>تقرير منصة المسلم الصغير</h1><small>الحضور والدرجات من آخر 30 يوماً</small></div><small>${now}</small></div>
+  <div class="k">
+    <div><b>${K.students}</b><span>إجمالي الطلاب</span></div><div><b>${K.teachers}</b><span>المعلمون</span></div>
+    <div><b>${K.avgPct ?? '—'}${K.avgPct === null ? '' : '٪'}</b><span>متوسط الإنجاز</span></div><div><b>${K.att ?? '—'}${K.att === null ? '' : '٪'}</b><span>نسبة الحضور</span></div>
+  </div>
+  <div class="two">
+    <div><h2>الطلاب حسب المستوى</h2>${tbl(['المستوى', 'الطلاب', 'الإنجاز'], D.byLevel.map(l => ['المستوى ' + l.name, l.count, l.pct === null ? '—' : l.pct + '٪']), [1, 2])}</div>
+    <div><h2>حالات الطلاب</h2>${tbl(['الحالة', 'العدد'], Object.entries(STATUS).map(([k, n]) => [n, D.statusCount[k] || 0]), [1])}
+      <h2>مستويات تقترب من الانتهاء</h2>${tbl(['الدورة', 'المتبقي'], D.ending.map(x => [esc(x.c.name || 'المستوى ' + LEVELS[x.c.level - 1]), x.left + ' يوماً']), [1])}</div>
+  </div>
+  <div class="two">
+    <div><h2>المتفوقون</h2>${tbl(['الطالب', 'المستوى', 'الإنجاز'], D.top.map(r => [esc(r.s.name), LEVELS[(r.s.level || 1) - 1], r.pct + '٪']), [2])}</div>
+    <div><h2>الاختبارات القادمة</h2>${tbl(['الاختبار', 'التاريخ'], D.upcoming.map(e => [esc(e.title), fmtShort(e.date)]), [1])}</div>
+  </div>
+  <h2>المتعثرون</h2>${tbl(['الطالب', 'المستوى', 'الإنجاز', 'السبب'], D.weak.map(r => [esc(r.s.name), LEVELS[(r.s.level || 1) - 1], r.pct + '٪', esc(r.reasons.join('، '))]), [2])}
+  <h2>كل الطلاب</h2>${tbl(['الطالب', 'المستوى', 'الحلقة', ...TRACKS.map(t => t.n), 'الكلي', 'الحضور', 'الحالة'],
+    D.rows.sort((a, b) => (a.s.level || 1) - (b.s.level || 1) || a.s.name.localeCompare(b.s.name, 'ar')).map(r => [esc(r.s.name), LEVELS[(r.s.level || 1) - 1], esc(hName(r.s.halaqaId)), ...TRACKS.map(t => r.tracks[t.k] + '٪'), '<b>' + r.pct + '٪</b>', r.att === null ? '—' : r.att + '٪', STATUS[r.s.status || 'active'] || '']),
+    [3, 4, 5, 6, 7, 8])}`;
+});
+</script>
+</body>
+</html>

@@ -56,6 +56,8 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:320px;overflow:auto;padding:4px}
 .cgrid label{flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:6px 10px}.cgrid input{width:20px;min-height:20px;flex:none}
 .item .who{display:flex;gap:12px;align-items:center}
+.dash{align-items:start}.lvr{gap:10px}.lvr .t{width:8.5em;flex:none;font-size:14px}.lvr .n{width:5em;text-align:left;font-size:13px}.lvr .s{width:6em;text-align:left}.rk{width:28px;height:28px;border-radius:50%;background:#C9A646;color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+.stats{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))!important}
 .rep{width:100%;border-collapse:collapse;font-size:14px}.rep th,.rep td{padding:10px 12px;border-bottom:1px solid #EEF1EF;text-align:start;white-space:nowrap}.rep th{font-size:12px;color:var(--mute);font-weight:500}.rep td.n{text-align:center}.bar0{height:6px;border-radius:3px;background:#EEF1EF;min-width:80px;overflow:hidden}.bar0 i{display:block;height:100%;background:var(--g)}
 .phbox{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.phbox img,.phbox .av{width:72px;height:72px}
 </style>
@@ -86,17 +88,24 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 
   <!-- الرئيسية -->
   <section class="view" id="v-home">
+    <div class="bar2"><span class="muted small">إحصائيات المنصة، والحضور والدرجات من آخر 30 يوماً.</span>
+      <div class="row"><a class="btn ghost sm" href="report.html" target="_blank" rel="noopener">تقرير PDF</a><button class="btn ghost sm" id="xlsx">تقرير Excel</button></div></div>
     <div class="stats" id="stats"></div>
-    <h2>الحلقات</h2>
-    <div class="card list" id="homeHalaqat"></div>
-    <h2>المعلمون</h2>
-    <div class="card list" id="homeTeachers"></div>
+    <div class="g2 dash">
+      <div><h2>الطلاب حسب المستوى</h2><div class="card list" id="byLevel"></div></div>
+      <div><h2>حالات الطلاب</h2><div class="card list" id="byStatus"></div>
+        <h2>الاختبارات القادمة <span class="small muted">(3 أسابيع)</span></h2><div class="card list" id="upTests"></div>
+        <h2>مستويات تقترب من الانتهاء</h2><div class="card list" id="endLv"></div></div>
+    </div>
+    <div class="g2 dash">
+      <div><h2>المتفوقون</h2><div class="card list" id="topSt"></div></div>
+      <div><h2>المتعثرون</h2><div class="card list" id="weakSt"></div></div>
+    </div>
     <h2>تقرير الحلقات <span class="small muted">(آخر 30 يوماً)</span></h2>
     <div class="card scroll"><table class="rep" id="repH"></table></div>
     <h2>نشاط المعلمين</h2>
     <div class="card scroll"><table class="rep" id="repT"></table></div>
-    <h2>بلا رصد منذ أسبوع أو أكثر</h2>
-    <div class="card list" id="homeLate"></div>
+    <div hidden><div id="homeHalaqat"></div><div id="homeTeachers"></div><div id="homeLate"></div></div>
   </section>
 
   <!-- الطلبات -->
@@ -322,6 +331,7 @@ import { db, auth } from "./js/firebase.js";
 import { COUNTRIES, matchCountry } from "./js/countries.js";
 import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js";
 import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr } from "./js/common.js";
+import { computeStats } from "./js/stats.js";
 import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -394,8 +404,17 @@ function renderReports(st){
 function renderHome(){
   const st=S.students.filter(s=>s.status!=='archived');
   renderReports(st);
-  const stats=[[st.length,'طالباً'],[teachers().length,'معلمين'],[S.halaqat.length,'حلقات'],[newReqs().length,'طلبات جديدة']];
+  const D=computeStats(S); window.__D=D;
+  const K=D.kpi;
+  const stats=[[K.students,'إجمالي الطلاب'],[K.teachers,'المعلمون'],[K.viewers,'المشرفون المطّلعون'],[K.avgPct===null?'—':K.avgPct+'٪','متوسط الإنجاز'],[K.att===null?'—':K.att+'٪','نسبة الحضور'],[K.absent,'حالات غياب'],[newReqs().length,'طلبات جديدة']];
   $('stats').innerHTML=stats.map(s=>`<div class="card"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
+  const mx=Math.max(1,...D.byLevel.map(l=>l.count));
+  $('byLevel').innerHTML=D.byLevel.map(l=>`<div class="item lvr"><span class="t">المستوى ${l.name}</span><div class="bar0" style="flex:1"><i style="width:${l.count/mx*100}%"></i></div><span class="n">${l.count} طالباً</span><span class="s">${l.pct===null?'—':'إنجاز '+l.pct+'٪'}</span></div>`).join('');
+  $('byStatus').innerHTML=Object.entries(STATUS).map(([k,n])=>`<div class="item"><span class="t">${n}</span><b>${D.statusCount[k]||0}</b></div>`).join('');
+  $('upTests').innerHTML=D.upcoming.length?D.upcoming.map(e=>`<div class="item"><div><div class="t">${esc(e.title)}</div><div class="s">${esc((S.cycles||[]).find(c=>c.id===e.cycleId)?.name||'')} · المستوى ${LEVELS[(e.level||1)-1]}</div></div><span class="chip warn">${fmtShort(e.date)}</span></div>`).join(''):'<div class="empty">لا اختبارات مجدولة في الأسابيع الثلاثة القادمة.</div>';
+  $('endLv').innerHTML=D.ending.length?D.ending.map(x=>`<div class="item"><div><div class="t">${esc(cyName(x.c))}</div><div class="s">المستوى ${LEVELS[x.c.level-1]} · ${(x.c.halaqaIds||[]).map(h=>esc(hName(h))).join('، ')}</div></div><span class="chip warn">${x.left} يوماً</span></div>`).join(''):'<div class="empty">لا مستويات تنتهي خلال 3 أسابيع.</div>';
+  $('topSt').innerHTML=D.top.length?D.top.map((r,i)=>`<div class="item"><div class="who"><b class="rk">${i+1}</b><div><div class="t">${esc(r.s.name)}</div><div class="s">المستوى ${LEVELS[(r.s.level||1)-1]} · ${esc(hName(r.s.halaqaId))}</div></div></div><div style="text-align:left"><b>${r.pct}٪</b><div class="s">${r.avg===null?'':'متوسط '+r.avg}</div></div></div>`).join(''):'<div class="empty">تظهر بعد بدء الرصد.</div>';
+  $('weakSt').innerHTML=D.weak.length?D.weak.map(r=>`<div class="item"><div><div class="t">${esc(r.s.name)}</div><div class="s">${r.reasons.map(esc).join(' · ')}</div></div><span class="chip warn">${r.pct}٪</span></div>`).join(''):'<div class="empty">لا يوجد متعثرون. الحمد لله.</div>';
   $('homeHalaqat').innerHTML=S.halaqat.length?S.halaqat.map(h=>{
     const n=st.filter(s=>s.halaqaId===h.id).length;
     return `<div class="item"><div><div class="t">${esc(h.name)}</div><div class="s">${n} طالباً · المعلم: ${esc(tName(h.teacherId))}</div></div></div>`;
@@ -974,6 +993,22 @@ function showCred(phone,text,title){
 }
 $('credClose').onclick=()=>$('dCred').close();
 $('credCopy').onclick=()=>navigator.clipboard.writeText(credText).then(()=>toast('نُسخت البيانات'),()=>toast('تعذّر النسخ',true));
+
+
+// تقرير Excel
+async function loadXLSX(){ if(window.XLSX) return; await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);}); }
+$('xlsx').onclick=async()=>{
+  try{ await loadXLSX(); }catch(e){ return toast('تعذّر تحميل أداة Excel، تحقق من الإنترنت',true); }
+  const D=computeStats(S);
+  const sh1=[['الطالب','المستوى','الحالة','الحلقة',...TRACKS.map(t=>t.n+' ٪'),'الإنجاز الكلي ٪','المتوقع ٪','الحضور ٪','متوسط الدرجات','الجلسات','تاريخ الالتحاق','ملاحظات التعثر'],
+    ...D.rows.map(r=>[r.s.name,'المستوى '+LEVELS[(r.s.level||1)-1],STATUS[r.s.status||'active']||'',hName(r.s.halaqaId),...TRACKS.map(t=>r.tracks[t.k]),r.pct,r.exp??'',r.att??'',r.avg??'',r.sessions,r.s.joinDate||'',r.reasons.join('، ')])];
+  const sh2=[['المستوى','عدد الطلاب','متوسط الإنجاز ٪'],...D.byLevel.map(l=>['المستوى '+l.name,l.count,l.pct??''])];
+  const sh3=[['المعلم','طلابه','جلسات 30 يوماً'],...teachers().map(t=>[t.name,S.students.filter(s=>(s.teacherIds||[]).includes(t.id)).length,(S.sessions||[]).filter(x=>x.teacherId===t.id).length])];
+  const wb=XLSX.utils.book_new();
+  for(const [n,d] of [['الطلاب',sh1],['المستويات',sh2],['المعلمون',sh3]]){ const ws=XLSX.utils.aoa_to_sheet(d); ws['!cols']=d[0].map((_,i)=>({wch:i===0?24:14})); ws['!views']=[{RTL:true}]; XLSX.utils.book_append_sheet(wb,ws,n); }
+  wb.Workbook={Views:[{RTL:true}]};
+  XLSX.writeFile(wb,`تقرير-المسلم-الصغير-${stamp()}.xlsx`); toast('نُزّل تقرير Excel');
+};
 
 // التصدير
 function download(name,content,type){
