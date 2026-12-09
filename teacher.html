@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209f">
+<link rel="stylesheet" href="css/style.css?v=20261209g">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -45,6 +45,10 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .msgb{background:#EEF1EF;border-radius:12px;padding:8px 12px;max-width:85%;align-self:flex-start;font-size:14px}.msgb.mine{background:var(--gl);align-self:flex-end}
 .msgb .who{font-size:11px;color:var(--mute)}.send{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);align-items:flex-end}.send textarea{flex:1;min-height:48px}
 .req2{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}.pbar{height:6px;background:#E6EAE8;border-radius:3px;overflow:hidden}.pbar em{display:block;height:100%;background:var(--g)}.jzc{flex-direction:row;align-items:center;gap:6px;font-weight:400;border:1px solid var(--line);border-radius:10px;padding:4px 10px}.jzc input{width:20px;min-height:20px}
+.welcome{padding:18px 20px;background:linear-gradient(135deg,var(--gl),#fff);border-color:#BFE0D2;position:relative}
+.welcome .g{font-size:14px;color:var(--mute)}.welcome .nm{font-family:Alexandria,inherit;font-size:20px;font-weight:700;margin:2px 0 10px;color:var(--gd)}
+.welcome .tip{font-size:15px;line-height:1.9;border-right:3px solid var(--g);padding-right:12px}.welcome .src{font-size:12px;color:var(--mute);margin-top:4px}
+.welcome .x{position:absolute;top:8px;left:10px;background:none;border:0;font-size:18px;color:var(--mute);cursor:pointer}
 .duty{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .quick{border-top:1px dashed var(--line);margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:8px}
 .qg{display:grid;grid-template-columns:70px 1fr 1fr;gap:6px;align-items:center;font-size:14px;font-weight:700}.qg input{min-height:38px;padding:6px 10px;font-size:14px}
@@ -61,6 +65,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 
 <main class="wrap">
   <p id="loading" class="muted">جارٍ تحميل الطلاب…</p>
+  <div id="welcome"></div>
   <div id="duty"></div>
   <div id="meets" style="display:flex;flex-direction:column;gap:8px"></div>
   <div id="weeks" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -106,11 +111,11 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db } from "./js/firebase.js?v=20261209f";
-import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js?v=20261209f";
-import { loadCurriculum, currentWeek } from "./js/curriculum.js?v=20261209f";
-import { STATUS, trackPct, overallPct, passRulesOf, passCheck } from "./js/common.js?v=20261209f";
-import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js?v=20261209f";
+import { db } from "./js/firebase.js?v=20261209g";
+import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js?v=20261209g";
+import { loadCurriculum, currentWeek } from "./js/curriculum.js?v=20261209g";
+import { STATUS, trackPct, overallPct, passRulesOf, passCheck } from "./js/common.js?v=20261209g";
+import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js?v=20261209g";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, setDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 let ME=null, students=[], halaqat=[], photos={}, joins=[], cyByH={}, CURR=null, PASS=null, grades=null, filter='all', cur=null, curTrack=null, att='present';
@@ -139,6 +144,7 @@ guard(['teacher','viewer'],async(p)=>{
   halaqat=hs.docs.map(d=>({id:d.id,...d.data()}));
   grades=gs?.exists?.()?gs.data().grades:null; PASS=passRulesOf(gs?.exists?.()?gs.data():null);
   CURR=await loadCurriculum().catch(()=>null);
+  if(VIEW||p.role==='teacher') drawWelcome(VIEW?VIEW.name:p.name);
   if(VIEW||p.role==='teacher') await loadDuty();
   $('loading').remove(); render();
   // هذا الأسبوع لكل حلقة من حلقاتي
@@ -214,6 +220,38 @@ async function quickSave(id,btn){
     Object.assign(s,upd); if(parts.length) s.lastSession={seconds:Math.floor(Date.now()/1000)};
     render(); toast('حُفظ رصد '+s.name);
   }catch(ex){ console.error(ex); toast('تعذّر الحفظ',true); btn.disabled=false; btn.textContent='تأكيد'; }
+}
+
+// رسالة الترحيب: تتغيّر في كل دخول
+const HELLO=['أهلاً وسهلاً بك','حيّاك الله وبيّاك','مرحباً بك','أسعد الله أوقاتك بالقرآن','بارك الله في يومك'];
+const PRAISE=['يا معلّم القرآن','يا معلّم القرآن','يا مربّي الأجيال','يا معلّم الخير','يا صانع الحُفّاظ','يا حامل رسالة القرآن','يا غارس النور في القلوب','يا أهل القرآن وخاصّته'];
+const TIPS=[
+ ['تذكّر أن كل آية يحفظها طالبك ويتلوها في عمره، لك مثل أجرها بإذن الله.'],
+ ['«خيركم من تعلّم القرآن وعلّمه».','رواه البخاري'],
+ ['«إن الله وملائكته وأهل السماوات والأرض، حتى النملة في جحرها، وحتى الحوت، ليصلّون على معلّم الناس الخير».','رواه الترمذي'],
+ ['«من دلّ على خير فله مثل أجر فاعله».','رواه مسلم'],
+ ['ابدأ حلقتك بابتسامة؛ فالطالب يحفظ عن معلّمه قبل أن يحفظ منه.'],
+ ['كلمة ثناء صادقة على طالب متعثّر قد تكون سبب ختمه للقرآن.'],
+ ['ادعُ لطلابك بأسمائهم في سجودك؛ فالتوفيق من الله قبل الجهد.'],
+ ['المراجعة نصف الحفظ؛ فلا تجعل الجديد يُنسي القديم.'],
+ ['اسمع من الطالب أكثر مما تُسمِعه، وصحّح الخطأ بلطف دون أن تكسر خاطره.'],
+ ['اجعل لكل طالب هدفاً صغيراً يراه قريباً، فالأهداف القريبة تصنع الإنجاز الكبير.'],
+ ['أنت قدوة قبل أن تكون معلّماً؛ فما يراه الطالب فيك أبلغ مما يسمعه منك.'],
+ ['الطالب الذي غاب يحتاج سؤالاً عنه لا عتاباً عليه؛ تواصل مع أهله برفق.'],
+ ['أخلص النية في كل حلقة، فرُبّ حلقة صغيرة كتب الله بها حافظاً عظيماً.'],
+ ['رصدك اليوم يطمئن أباً وأماً على ابنهما؛ فلا تؤخّره إلى الغد.'],
+ ['اجعل للتشجيع نصيباً في كل جلسة: نجمة، أو كلمة، أو دعوة.'],
+ ['لا تقارن طالباً بآخر، بل قارنه بنفسه أمس.'],
+ ['تعاهد القرآن أنت أيضاً؛ فالمعلم الذي يراجع حفظه يعلّم بروح حيّة.'],
+ ['أتقن التلقين قبل التسميع؛ فالحفظ الصحيح من أول مرة أيسر من تصحيحه بعد ذلك.'],
+ ['إذا تعب الطالب فغيّر الطريقة لا الهدف: قراءة جماعية، أو تكرار بصوت، أو قصة آية.'],
+ ['أنت تبني أجيالاً تحمل كتاب الله؛ فاستحضر عظمة ما بين يديك.'],
+];
+function drawWelcome(name){
+  const r=a=>a[Math.floor(Math.random()*a.length)]; const t=r(TIPS);
+  $('welcome').innerHTML=`<div class="card welcome"><button class="x" title="إخفاء" onclick="this.parentElement.remove()">×</button>
+    <div class="g">${r(HELLO)}</div><div class="nm">${r(PRAISE)}، ${esc(name||'')}</div>
+    <div class="tip">${esc(t[0])}${t[1]?`<div class="src">${esc(t[1])}</div>`:''}</div></div>`;
 }
 
 // دوام المعلم: دخول وخروج
