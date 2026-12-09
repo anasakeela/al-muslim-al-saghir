@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209e">
+<link rel="stylesheet" href="css/style.css?v=20261209f">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -133,6 +133,8 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <section class="view" id="v-teachers">
     <div class="bar2"><span class="muted small">كل معلم يدخل باسم مستخدم وكلمة مرور تُرسل له عبر واتساب.</span><button class="btn pri sm" id="addTeacher">+ إضافة معلم</button></div>
     <div class="card list" id="teacherList"></div>
+    <div class="bar2"><span class="muted small"><b>سجل دوام المعلمين</b> (آخر 30 يوماً): يسجّل المعلم دخوله وخروجه من صفحته.</span></div>
+    <div class="card scroll" id="dutyLog"></div>
     <div class="bar2"><span class="muted small"><b>حسابات الاطلاع:</b> مشرف يرى الطلاب والإنجاز والسجلات دون أي صلاحية تعديل.</span><button class="btn out sm" id="addViewer">+ حساب اطلاع</button></div>
     <div class="card list" id="viewerList"></div>
   </section>
@@ -359,12 +361,12 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db, auth } from "./js/firebase.js?v=20261209e";
-import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209e";
-import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209e";
-import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS } from "./js/common.js?v=20261209e";
-import { computeStats } from "./js/stats.js?v=20261209e";
-import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209e";
+import { db, auth } from "./js/firebase.js?v=20261209f";
+import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209f";
+import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209f";
+import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS } from "./js/common.js?v=20261209f";
+import { computeStats } from "./js/stats.js?v=20261209f";
+import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209f";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const S={users:[],students:[],halaqat:[],requests:[]};
@@ -387,6 +389,7 @@ async function loadAll(){
   const names=['users','students','halaqat','requests','materials','quizzes','photos','resetRequests','cycles','events'];
   const cut=new Date(Date.now()-30*86400000); const cutS=`${cut.getFullYear()}-${String(cut.getMonth()+1).padStart(2,'0')}-${String(cut.getDate()).padStart(2,'0')}`;
   S.sessions=(await getDocs(query(collection(db,'sessions'),where('date','>=',cutS))).catch(()=>({docs:[]}))).docs.map(d=>d.data());
+  S.tlogs=(await getDocs(query(collection(db,'teacherLogs'),where('date','>=',cutS))).catch(()=>({docs:[]}))).docs.map(d=>d.data()).sort((a,b)=>b.date.localeCompare(a.date)||(a.in||'').localeCompare(b.in||''));
   const gs=await getDoc(doc(db,'settings','main')).catch(()=>null); S.grades=gs?.exists?.()?gs.data().grades:null; S.pass=passRulesOf(gs?.exists?.()?gs.data():null);
   if(!CUR){ CUR=JSON.parse(JSON.stringify(await loadCurriculum(true))); }
   if(!PUB){ const pb=await getDoc(doc(db,'public','home')).catch(()=>null); PUB=pb?.exists?.()?pb.data():{}; }
@@ -1005,9 +1008,12 @@ function renderTeachers(){
   $('viewerList').innerHTML=viewers().length?viewers().map(v=>`<div class="item"><div><div class="t">${esc(v.name)}</div><div class="s"><bdi>${esc(v.username)}</bdi> · <bdi>${esc(v.phone)}</bdi></div></div>
     <div class="row"><button class="btn ghost sm" data-tcr="${v.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${v.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا توجد حسابات اطلاع.</div>';
   $('teacherList').innerHTML=teachers().length?teachers().map(t=>`<div class="item">
-    <div class="who">${avatar(t.name,photoOf(t.id))}<div><div class="t">${esc(t.name)}</div><div class="s"><bdi>${esc(t.username)}</bdi> · <bdi>${esc(t.phone)}</bdi> · ${st.filter(s=>(s.teacherIds||[]).includes(t.id)).length} طالباً</div></div></div>
+    <div class="who">${avatar(t.name,photoOf(t.id))}<div><div class="t">${esc(t.name)}</div><div class="s"><bdi>${esc(t.username)}</bdi> · <bdi>${esc(t.phone)}</bdi> · ${st.filter(s=>(s.teacherIds||[]).includes(t.id)).length} طالباً</div><div class="s">${dutyToday(t.id)}${S.halaqat.filter(h=>h.teacherId===t.id).map(h=>` · ${esc(h.name)}: ${h.time?esc(h.time):'بلا مواعيد'}${h.meet?' · Meet ✓':' · بلا رابط Meet'}`).join('')}</div></div></div>
     <div class="row"><a class="btn ghost sm" href="teacher.html?tid=${t.id}">صفحته</a><button class="btn ghost sm" data-tph="${t.id}">الصورة</button><button class="btn ghost sm" data-tcr="${t.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${t.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا يوجد معلمون بعد.</div>';
+  const dur=l=>{ if(!l.in||!l.out) return ''; const [a,b]=l.in.split(':').map(Number),[c,d]=l.out.split(':').map(Number); const m=(c*60+d)-(a*60+b); return m>0?`${Math.floor(m/60)}س ${m%60}د`:''; };
+  $('dutyLog').innerHTML=(S.tlogs||[]).length?`<table class="rep"><thead><tr><th>التاريخ</th><th>المعلم</th><th>الدخول</th><th>الخروج</th><th>المدة</th></tr></thead><tbody>${S.tlogs.map(l=>`<tr><td>${esc(l.date)}</td><td>${esc(l.teacherName||tName(l.teacherId))}</td><td>${esc(l.in||'')}</td><td>${l.out?esc(l.out):'<span class="muted">لم يسجّل</span>'}</td><td>${dur(l)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">لا توجد سجلات دوام في آخر 30 يوماً.</div>';
 }
+function dutyToday(id){ const l=(S.tlogs||[]).find(x=>x.teacherId===id&&x.date===todayStr()); return l?`اليوم: دخل ${esc(l.in)}${l.out?' · خرج '+esc(l.out):''}`:'اليوم: لم يسجّل دخولاً'; }
 let tMode='teacher';
 function openT(mode){tMode=mode;$('tTitle').textContent=mode==='viewer'?'إضافة حساب اطلاع':'إضافة معلم';$('tNameLbl').textContent=mode==='viewer'?'اسم المشرف المطّلع':'اسم المعلم';$('tName').value='';$('tPhone').value='';$('tMsg').className='msg';$('tSave').disabled=false;$('tSave').textContent='إنشاء الحساب';$('dTeacher').showModal();}
 $('addViewer').onclick=()=>openT('viewer');

@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209e">
+<link rel="stylesheet" href="css/style.css?v=20261209f">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -45,6 +45,11 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .msgb{background:#EEF1EF;border-radius:12px;padding:8px 12px;max-width:85%;align-self:flex-start;font-size:14px}.msgb.mine{background:var(--gl);align-self:flex-end}
 .msgb .who{font-size:11px;color:var(--mute)}.send{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);align-items:flex-end}.send textarea{flex:1;min-height:48px}
 .req2{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}.pbar{height:6px;background:#E6EAE8;border-radius:3px;overflow:hidden}.pbar em{display:block;height:100%;background:var(--g)}.jzc{flex-direction:row;align-items:center;gap:6px;font-weight:400;border:1px solid var(--line);border-radius:10px;padding:4px 10px}.jzc input{width:20px;min-height:20px}
+.duty{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.quick{border-top:1px dashed var(--line);margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.qg{display:grid;grid-template-columns:70px 1fr 1fr;gap:6px;align-items:center;font-size:14px;font-weight:700}.qg input{min-height:38px;padding:6px 10px;font-size:14px}
+.qlast{font-size:13px;color:var(--mute)}
+.ro .quick .qin{display:none!important}
 .done-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:14px}
 </style>
 </head>
@@ -56,6 +61,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 
 <main class="wrap">
   <p id="loading" class="muted">جارٍ تحميل الطلاب…</p>
+  <div id="duty"></div>
   <div id="meets" style="display:flex;flex-direction:column;gap:8px"></div>
   <div id="weeks" style="display:flex;flex-direction:column;gap:8px"></div>
   <input id="q" type="search" placeholder="ابحث باسم الطالب">
@@ -78,6 +84,16 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <div class="small muted" style="text-align:center">التقدير يُحسب تلقائياً من الدرجة، ويُحفظ باسمك وتاريخه.</div>
 </form></dialog>
 
+<!-- رابط الحلقة ومواعيدها -->
+<dialog id="dHal"><form class="dlg" method="dialog" id="fHal" novalidate>
+  <div><h3>رابط الحلقة ومواعيدها</h3><div class="sub" id="hlSub"></div></div>
+  <label>رابط Google Meet<input id="hlMeet" type="url" dir="ltr" style="text-align:right" placeholder="https://meet.google.com/..."></label>
+  <div class="small muted" style="margin-top:-8px">أنشئ الاجتماع من meet.google.com ثم الصق رابطه هنا، فيظهر لطلابك زر الدخول.</div>
+  <label>المواعيد المتاحة<textarea id="hlTime" rows="2" placeholder="مثلاً: السبت والإثنين والأربعاء 5:00–6:30 م"></textarea></label>
+  <div class="msg" id="hlMsg"></div>
+  <div class="row"><button class="btn pri" id="hlSave" style="flex:1">حفظ</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
+</form></dialog>
+
 <!-- ملف الطالب -->
 <dialog id="dFile"><div class="dlg">
   <div class="row" style="justify-content:space-between"><div><h3 id="fName"></h3><div class="sub" id="fSub"></div></div><button class="btn ghost sm" id="fClose">إغلاق</button></div>
@@ -90,12 +106,12 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db } from "./js/firebase.js?v=20261209e";
-import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js?v=20261209e";
-import { loadCurriculum, currentWeek } from "./js/curriculum.js?v=20261209e";
-import { STATUS, trackPct, overallPct, passRulesOf, passCheck } from "./js/common.js?v=20261209e";
-import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js?v=20261209e";
-import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { db } from "./js/firebase.js?v=20261209f";
+import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js?v=20261209f";
+import { loadCurriculum, currentWeek } from "./js/curriculum.js?v=20261209f";
+import { STATUS, trackPct, overallPct, passRulesOf, passCheck } from "./js/common.js?v=20261209f";
+import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js?v=20261209f";
+import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, setDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 let ME=null, students=[], halaqat=[], photos={}, joins=[], cyByH={}, CURR=null, PASS=null, grades=null, filter='all', cur=null, curTrack=null, att='present';
 const drafts={};
@@ -122,10 +138,12 @@ guard(['teacher','viewer'],async(p)=>{
   students=ss.docs.map(d=>({id:d.id,...d.data()})).filter(s=>s.status!=='archived').sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   halaqat=hs.docs.map(d=>({id:d.id,...d.data()}));
   grades=gs?.exists?.()?gs.data().grades:null; PASS=passRulesOf(gs?.exists?.()?gs.data():null);
+  CURR=await loadCurriculum().catch(()=>null);
+  if(VIEW||p.role==='teacher') await loadDuty();
   $('loading').remove(); render();
   // هذا الأسبوع لكل حلقة من حلقاتي
   const st=document.createElement('style'); st.textContent=WEEK_CSS; document.head.appendChild(st);
-  const C=await loadCurriculum(); CURR=C; const myH=halaqat.filter(h=>students.some(s=>s.halaqaId===h.id));
+  const C=CURR; const myH=halaqat.filter(h=>students.some(s=>s.halaqaId===h.id));
   const cards=await Promise.all(myH.map(async h=>{ const cy=await loadCycleFor(h.id).catch(()=>null); if(cy) cyByH[h.id]=cy; return cy?weekCardHTML(cy,C,'هذا الأسبوع · '+h.name):''; }));
   $('weeks').innerHTML=cards.join('')+(isOverseer(ME)?myH.filter(h=>!cyByH[h.id]).map(h=>`<div class="card small muted" style="padding:12px 16px">«هذا الأسبوع» في «${esc(h.name)}» يظهر بعد تحديد دورتها من تبويب التقويم.</div>`).join(''):'');
 });
@@ -140,7 +158,7 @@ function render(){
     const hs=students.filter(s=>s.halaqaId===h.id);
     const jt=id=>joins.filter(j=>j.studentId===id).map(j=>j.time).sort()[0];
     const n=hs.filter(s=>jt(s.id)).length;
-    return `<div class="card meet" style="flex-direction:column;align-items:stretch"><div class="row" style="justify-content:space-between"><div><b>جلسة اليوم · ${esc(h.name)}</b>${h.time?`<div class="small">${esc(h.time)}</div>`:''}</div>${h.meet?`<a class="btn pri sm" href="${esc(h.meet)}" target="_blank" rel="noopener">ادخل الجلسة على Meet</a>`:`<span class="small muted">لم يُضف رابط Meet لهذه الحلقة بعد${isOverseer(ME)?' (يُضاف من تبويب الحلقات)':''}</span>`}</div>
+    return `<div class="card meet" style="flex-direction:column;align-items:stretch"><div class="row" style="justify-content:space-between"><div><b>جلسة اليوم · ${esc(h.name)}</b><div class="small">${h.time?'المواعيد: '+esc(h.time):'<span class="muted">لم تُحدَّد المواعيد بعد</span>'}</div>${canEditH(h)?`<button type="button" class="btn ghost sm w" data-hl="${h.id}" style="margin-top:6px">${h.meet?'تعديل الرابط والمواعيد':'أضف رابط Meet والمواعيد'}</button>`:''}</div>${h.meet?`<a class="btn pri sm" href="${esc(h.meet)}" target="_blank" rel="noopener">ادخل الجلسة على Meet</a>`:`<span class="small muted">لم يُضف رابط Meet بعد</span>`}</div>
       <details><summary class="small" style="cursor:pointer">دخل ${n} من ${hs.length} اليوم</summary><div class="small" style="margin-top:6px;display:flex;flex-direction:column;gap:4px">${hs.map(s=>`<div class="row" style="justify-content:space-between"><span>${esc(s.name)}</span><span class="${jt(s.id)?'':'muted'}">${jt(s.id)?'دخل '+jt(s.id):'لم يدخل بعد'}</span></div>`).join('')}</div>
       <div class="muted" style="font-size:12px;margin-top:6px">وقت الدخول تسجّله المنصة عند ضغط الطالب زر الدخول من صفحته، وتأكيد الحضور يكون في تسجيل الجلسة.</div></details></div>`;}).join('');
   $('chips').innerHTML=[['all','الكل'],...myH.map(h=>[h.id,h.name]),['late','بلا رصد منذ أسبوع']].map(([k,n])=>`<button type="button" data-f="${esc(k)}" class="${filter===k?'on':''}">${esc(n)}</button>`).join('');
@@ -153,12 +171,83 @@ function render(){
       <div style="flex:1"><div class="n">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''} ${s.status&&s.status!=='active'?`<span class="chip ${s.status==='failed'?'warn':'gray'}">${STATUS[s.status]}</span>`:''} ${isLate(s)&&s.status!=='paused'?'<span class="chip warn">'+(d===null?'لم يُرصد بعد':'آخر رصد قبل '+d+' يوماً')+'</span>':''}</div>
       <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · الإنجاز ${overallPct(s)}٪ · مساراتي: ${esc(tr)}</div></div></div>
       <div class="acts"><button class="btn pri sm" data-rec="${s.id}">تسجيل جلسة</button><button class="btn ghost sm" data-file="${s.id}">الملف</button>
-      ${s.guardianPhone?`<a class="btn ghost sm" target="_blank" rel="noopener" href="${waLink(s.guardianPhone,'السلام عليكم، معكم معلم '+s.name+' من منصة المسلم الصغير.')}">واتساب ولي الأمر</a>`:''}</div></div>`;
+      ${s.guardianPhone?`<a class="btn ghost sm" target="_blank" rel="noopener" href="${waLink(s.guardianPhone,'السلام عليكم، معكم معلم '+s.name+' من منصة المسلم الصغير.')}">واتساب ولي الأمر</a>`:''}</div>${quickHTML(s)}</div>`;
   }).join(''):`<div class="card empty">${students.length?'لا يوجد طلاب بهذا البحث.':'لم يُسند إليك طلاب بعد. يسندهم المشرف من لوحته.'}</div>`;
 }
 $('q').oninput=render;
 $('chips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;render();}};
-$('list').onclick=e=>{const r=e.target.closest('[data-rec]'),f=e.target.closest('[data-file]');if(r)openRec(r.dataset.rec);if(f)openFile(f.dataset.file);};
+$('list').onclick=e=>{const r=e.target.closest('[data-rec]'),f=e.target.closest('[data-file]'),q=e.target.closest('[data-qok]');if(r)openRec(r.dataset.rec);if(f)openFile(f.dataset.file);if(q)quickSave(q.dataset.qok,q);};
+$('meets').onclick=e=>{const b=e.target.closest('[data-hl]');if(b)openHal(b.dataset.hl);};
+
+// رصد سريع للحفظ من بطاقة الطالب
+function quickHTML(s){
+  if(!myTracks(s).some(t=>t.k==='hifz')) return '';
+  const L=(CURR?.levels||[])[(s.level||1)-1], hj=s.progress?.hifzJuz||[], lh=s.lastHifz;
+  return `<div class="quick" data-q="${s.id}">
+    <div class="qlast">${lh?`آخر رصد (${esc(lh.date)}): الحفظ ${esc(lh.new||'—')} · المراجعة ${esc(lh.rev||'—')}`:'لم يُرصد الحفظ بعد'}</div>
+    <div class="qin" style="display:flex;flex-direction:column;gap:8px">
+    <div class="qg"><span>الحفظ</span><input data-qf="nf" placeholder="من (سورة وآية)"><input data-qf="nt" placeholder="إلى"></div>
+    <div class="qg"><span>المراجعة</span><input data-qf="rf" placeholder="من"><input data-qf="rt" placeholder="إلى"></div>
+    <div class="row" style="justify-content:space-between"><div class="row" style="gap:6px"><span class="small" style="font-weight:700">الأجزاء المتمَّة:</span>${(L?.juz||[]).map(j=>`<label class="jzc"><input type="checkbox" data-qj="${j}" ${hj.includes(j)?'checked':''}> ${j}</label>`).join('')}</div>
+    <button type="button" class="btn pri sm" data-qok="${s.id}">تأكيد</button></div></div></div>`;
+}
+async function quickSave(id,btn){
+  const s=students.find(x=>x.id===id), box=document.querySelector(`[data-q="${id}"]`);
+  const v=k=>box.querySelector(`[data-qf="${k}"]`).value.trim();
+  const nf=v('nf'),nt=v('nt'),rf=v('rf'),rt=v('rt');
+  const juz=[...box.querySelectorAll('[data-qj]')].filter(i=>i.checked).map(i=>+i.dataset.qj);
+  const L=(CURR?.levels||[])[(s.level||1)-1]; const other=(s.progress?.hifzJuz||[]).filter(j=>!(L?.juz||[]).includes(j));
+  const hj=[...new Set([...other,...juz])].sort((a,b)=>b-a);
+  const juzChanged=JSON.stringify(hj)!==JSON.stringify([...(s.progress?.hifzJuz||[])].sort((a,b)=>b-a));
+  if(!nf&&!rf&&!juzChanged) return toast('اكتب الحفظ أو المراجعة أولاً',true);
+  const rng=(a,b)=>a?(b?a+' – '+b:a):'';
+  btn.disabled=true; btn.textContent='جارٍ الحفظ…';
+  try{
+    const parts=[]; if(nf) parts.push({k:'new',t:'الحفظ الجديد',from:nf,to:nt}); if(rf) parts.push({k:'near',t:'المراجعة',from:rf,to:rt});
+    const date=todayStr();
+    if(parts.length) await addDoc(collection(db,'sessions'),{studentId:s.id,studentName:s.name,level:s.level||1,teacherId:ME.uid,teacherName:ME.name||'',
+      teacherIds:s.teacherIds||[],guardianUid:s.guardianUid||null,studentUid:s.uid||null,date,attendance:'present',
+      tracks:{hifz:{parts,score:null,grade:''}},note:'',quick:true,createdAt:serverTimestamp()});
+    const upd={progress:{...(s.progress||{}),hifzJuz:hj}};
+    if(parts.length){ upd.lastSession=serverTimestamp(); upd.lastHifz={date,new:rng(nf,nt),rev:rng(rf,rt)}; }
+    await updateDoc(doc(db,'students',s.id),upd);
+    Object.assign(s,upd); if(parts.length) s.lastSession={seconds:Math.floor(Date.now()/1000)};
+    render(); toast('حُفظ رصد '+s.name);
+  }catch(ex){ console.error(ex); toast('تعذّر الحفظ',true); btn.disabled=false; btn.textContent='تأكيد'; }
+}
+
+// دوام المعلم: دخول وخروج
+let DUTY=null;
+const nowHM=()=>new Date().toTimeString().slice(0,5);
+async function loadDuty(){
+  const U=VIEW?VIEW.uid:ME.uid; const d=await getDoc(doc(db,'teacherLogs',U+'_'+todayStr())).catch(()=>null);
+  DUTY=d?.exists?.()?d.data():null; drawDuty();
+}
+function drawDuty(){
+  const mine=!VIEW&&ME.role==='teacher';
+  const t=DUTY?`دخل ${DUTY.in}${DUTY.out?' · خرج '+DUTY.out:''}`:(mine?'لم تسجّل دخولك اليوم':'لم يسجّل دخوله اليوم');
+  const btn=!mine?'':!DUTY?'<button class="btn pri sm" id="dIn">تسجيل دخول</button>':!DUTY.out?'<button class="btn out sm" id="dOut">تسجيل خروج</button>':'<span class="chip">انتهى دوام اليوم ✓</span>';
+  $('duty').innerHTML=`<div class="card duty"><div><b>الدوام اليوم</b><div class="small">${t}</div></div>${btn}</div>`;
+}
+$('duty').onclick=async e=>{
+  const U=ME.uid, id=U+'_'+todayStr();
+  try{
+    if(e.target.id==='dIn'){ const data={teacherId:U,teacherName:ME.name||'',date:todayStr(),in:nowHM(),inAt:serverTimestamp()}; await setDoc(doc(db,'teacherLogs',id),data); DUTY=data; drawDuty(); toast('سُجّل دخولك '+data.in); }
+    if(e.target.id==='dOut'){ if(!confirm('تسجيل الخروج وإنهاء دوام اليوم؟')) return; const out=nowHM(); await updateDoc(doc(db,'teacherLogs',id),{out,outAt:serverTimestamp()}); DUTY={...DUTY,out}; drawDuty(); toast('سُجّل خروجك '+out); }
+  }catch(ex){ console.error(ex); toast('تعذّر التسجيل',true); }
+};
+
+// رابط الحلقة ومواعيدها (يضعه معلم الحلقة)
+const canEditH=h=>ME.role!=='viewer'&&(h.teacherId===(VIEW?VIEW.uid:ME.uid)||ME.role==='supervisor');
+let hlId=null;
+function openHal(id){ hlId=id; const h=halaqat.find(x=>x.id===id); $('hlSub').textContent=h.name; $('hlMeet').value=h.meet||''; $('hlTime').value=h.time||''; $('hlMsg').className='msg'; $('dHal').showModal(); }
+$('fHal').addEventListener('submit',async e=>{
+  if(e.submitter?.value==='cancel') return; e.preventDefault();
+  const meet=$('hlMeet').value.trim(), time=$('hlTime').value.trim().slice(0,300);
+  if(meet&&!/^https:\/\//.test(meet)){ $('hlMsg').className='msg err'; $('hlMsg').textContent='الرابط يجب أن يبدأ بـ https://'; return; }
+  try{ await updateDoc(doc(db,'halaqat',hlId),{meet,time}); Object.assign(halaqat.find(x=>x.id===hlId),{meet,time}); $('dHal').close(); render(); toast('حُفظ الرابط والمواعيد'); }
+  catch(ex){ console.error(ex); $('hlMsg').className='msg err'; $('hlMsg').textContent='تعذّر الحفظ.'; }
+});
 
 // نموذج التسجيل
 $('att').innerHTML=Object.entries(ATTEND).map(([k,n])=>`<button type="button" data-a="${k}">${n}</button>`).join('');

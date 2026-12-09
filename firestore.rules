@@ -47,7 +47,7 @@ service cloud.firestore {
       );
       // المعلم يؤشّر على إتمام مساراته ويحدّث تاريخ آخر رصد فقط
       allow update: if hasRole('teacher') && request.auth.uid in resource.data.teacherIds
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trackDone','lastSession','testPassed','progress']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trackDone','lastSession','testPassed','progress','lastHifz']);
     }
 
     // الجلسات: يكتبها المعلم لطلابه، ويقرؤها معلمو الطالب وولي أمره والطالب نفسه
@@ -132,8 +132,21 @@ service cloud.firestore {
       allow read: if signedIn();
     }
 
+    // الحلقات: يقرؤها كل من يدخل، ومعلم الحلقة يضع رابط Meet ومواعيدها
     match /halaqat/{hid} {
       allow read: if signedIn();
+      allow update: if hasRole('teacher') && resource.data.teacherId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['meet','time']);
+    }
+
+    // دوام المعلم: يسجّل دخوله وخروجه بنفسه، ويطّلع عليه المشرف
+    match /teacherLogs/{logId} {
+      allow read: if signedIn() && logId.split('_')[0] == request.auth.uid;
+      allow create: if hasRole('teacher') && request.resource.data.teacherId == request.auth.uid
+        && logId == request.auth.uid + '_' + request.resource.data.date
+        && request.resource.data.keys().hasOnly(['teacherId','teacherName','date','in','inAt']);
+      allow update: if hasRole('teacher') && resource.data.teacherId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['out','outAt']);
     }
 
     // نموذج «سجّل ابنك»: أي زائر يرسل طلباً، ولا يقرأ الطلبات إلا المشرف
