@@ -50,7 +50,7 @@ export const LEVEL_MONTHS = 4;
 export const WEEKS_PER_MONTH = 4;
 
 // قراءة المنهج من قاعدة البيانات مع الرجوع للقيم الأولى
-import { db } from "./firebase.js?v=20261209l";
+import { db } from "./firebase.js?v=20261209m";
 import { getDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 let cache = null;
 export async function loadCurriculum(force = false) {

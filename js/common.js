@@ -1,5 +1,5 @@
 // أدوات مشتركة لكل صفحات المنصة
-import { app, auth, db, SUPERVISOR_EMAILS, toEmail } from "./firebase.js?v=20261209l";
+import { app, auth, db, SUPERVISOR_EMAILS, toEmail } from "./firebase.js?v=20261209m";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
