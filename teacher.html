@@ -44,6 +44,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .chat{display:flex;flex-direction:column}.msgs{display:flex;flex-direction:column;gap:8px;padding:12px;max-height:40vh;overflow:auto}
 .msgb{background:#EEF1EF;border-radius:12px;padding:8px 12px;max-width:85%;align-self:flex-start;font-size:14px}.msgb.mine{background:var(--gl);align-self:flex-end}
 .msgb .who{font-size:11px;color:var(--mute)}.send{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);align-items:flex-end}.send textarea{flex:1;min-height:48px}
+.req2{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}.pbar{height:6px;background:#E6EAE8;border-radius:3px;overflow:hidden}.pbar em{display:block;height:100%;background:var(--g)}.jzc{flex-direction:row;align-items:center;gap:6px;font-weight:400;border:1px solid var(--line);border-radius:10px;padding:4px 10px}.jzc input{width:20px;min-height:20px}
 .done-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:14px}
 </style>
 </head>
@@ -80,7 +81,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 <!-- ملف الطالب -->
 <dialog id="dFile"><div class="dlg">
   <div class="row" style="justify-content:space-between"><div><h3 id="fName"></h3><div class="sub" id="fSub"></div></div><button class="btn ghost sm" id="fClose">إغلاق</button></div>
-  <div style="font-weight:700">إتمام مساراتي في هذا المستوى</div>
+  <div style="font-weight:700">متابعة المسارات في هذا المستوى</div>
   <div id="fDone" style="display:flex;flex-direction:column;gap:8px"></div>
   <div style="font-weight:700">الرسائل مع الطالب وولي الأمر</div>
   <div class="card chat"><div class="msgs" id="fMsgs"></div><form class="send" id="fSend"><textarea id="fText" rows="2" placeholder="اكتب رسالة للطالب وولي أمره"></textarea><button class="btn pri sm">إرسال</button></form></div>
@@ -91,11 +92,12 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 <script type="module">
 import { db } from "./js/firebase.js";
 import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js";
-import { loadCurriculum } from "./js/curriculum.js";
+import { loadCurriculum, currentWeek } from "./js/curriculum.js";
+import { STATUS, trackPct, overallPct } from "./js/common.js";
 import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-let ME=null, students=[], halaqat=[], photos={}, joins=[], grades=null, filter='all', cur=null, curTrack=null, att='present';
+let ME=null, students=[], halaqat=[], photos={}, joins=[], cyByH={}, CURR=null, grades=null, filter='all', cur=null, curTrack=null, att='present';
 const drafts={};
 $('out').onclick=logout;
 
@@ -118,8 +120,8 @@ guard(['teacher','viewer'],async(p)=>{
   $('loading').remove(); render();
   // هذا الأسبوع لكل حلقة من حلقاتي
   const st=document.createElement('style'); st.textContent=WEEK_CSS; document.head.appendChild(st);
-  const C=await loadCurriculum(); const myH=halaqat.filter(h=>students.some(s=>s.halaqaId===h.id));
-  const cards=await Promise.all(myH.map(async h=>{ const cy=await loadCycleFor(h.id).catch(()=>null); return cy?weekCardHTML(cy,C,'هذا الأسبوع · '+h.name):''; }));
+  const C=await loadCurriculum(); CURR=C; const myH=halaqat.filter(h=>students.some(s=>s.halaqaId===h.id));
+  const cards=await Promise.all(myH.map(async h=>{ const cy=await loadCycleFor(h.id).catch(()=>null); if(cy) cyByH[h.id]=cy; return cy?weekCardHTML(cy,C,'هذا الأسبوع · '+h.name):''; }));
   $('weeks').innerHTML=cards.join('');
 });
 
@@ -143,8 +145,8 @@ function render(){
     const tr=myTracks(s).map(t=>t.n).join('، ')||'—';
     const d=daysSince(s.lastSession);
     return `<div class="card st"><div class="stop">${avatar(s.name,photos[s.id])}
-      <div style="flex:1"><div class="n">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''} ${isLate(s)?'<span class="chip warn">'+(d===null?'لم يُرصد بعد':'آخر رصد قبل '+d+' يوماً')+'</span>':''}</div>
-      <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · مساراتي: ${esc(tr)}</div></div></div>
+      <div style="flex:1"><div class="n">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''} ${s.status&&s.status!=='active'?`<span class="chip ${s.status==='failed'?'warn':'gray'}">${STATUS[s.status]}</span>`:''} ${isLate(s)&&s.status!=='paused'?'<span class="chip warn">'+(d===null?'لم يُرصد بعد':'آخر رصد قبل '+d+' يوماً')+'</span>':''}</div>
+      <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · الإنجاز ${overallPct(s)}٪ · مساراتي: ${esc(tr)}</div></div></div>
       <div class="acts"><button class="btn pri sm" data-rec="${s.id}">تسجيل جلسة</button><button class="btn ghost sm" data-file="${s.id}">الملف</button>
       ${s.guardianPhone?`<a class="btn ghost sm" target="_blank" rel="noopener" href="${waLink(s.guardianPhone,'السلام عليكم، معكم معلم '+s.name+' من منصة المسلم الصغير.')}">واتساب ولي الأمر</a>`:''}</div></div>`;
   }).join(''):`<div class="card empty">${students.length?'لا يوجد طلاب بهذا البحث.':'لم يُسند إليك طلاب بعد. يسندهم المشرف من لوحته.'}</div>`;
@@ -167,6 +169,9 @@ function openRec(id){
   $('rDate').value=todayStr(); $('rNote').value=''; $('rMsg').className='msg';
   $('rSave').disabled=false;$('rSave').textContent='حفظ الجلسة';
   $('trTabs').innerHTML=tr.map(t=>`<button type="button" data-t="${t.k}">${t.n}</button>`).join('');
+  const cy=cyByH[cur.halaqaId]; const w=cy&&currentWeek(cy.cycle);
+  const tl=w&&(CURR?.tarbiya||[]).find(x=>x.level===cy.cycle.level&&x.month===w.month&&x.week===w.week);
+  if(tl&&tr.some(t=>t.k==='tarbiya')) drafts.tarbiya=[{k:'main',t:'الدرس التربوي',topic:tl.title}];
   drawParts(); $('dRec').showModal();
 }
 function saveDraft(){
@@ -185,8 +190,9 @@ function drawParts(){
     return `<div class="part" data-p="${p.k}" data-t="${esc(p.t)}"><div class="pt">${p.t}${p.rangeHint?`<span>${p.rangeHint}</span>`:''}</div>
       ${p.topic?`<label>العنوان<input data-f="topic" value="${val('topic')}" placeholder="عنوان الدرس أو الموضوع"></label>`:''}
       ${p.range?`<div class="g2"><label>من<input data-f="from" value="${val('from')}"></label><label>إلى<input data-f="to" value="${val('to')}"></label></div>`:''}
-      <div class="${p.errors?'g3':'g2'}"><label>الدرجة (من 100)<input data-f="score" inputmode="numeric" value="${val('score')}"></label>
+      <div class="${p.errors?'g3':'g2'}"><label>الدرجة (من 100${p.topic?'، اختيارية':''})<input data-f="score" inputmode="numeric" value="${val('score')}"></label>
       ${p.errors?`<label>أخطاء جلية<input data-f="e1" inputmode="numeric" value="${val('e1')}"></label><label>أخطاء خفية<input data-f="e2" inputmode="numeric" value="${val('e2')}"></label>`:''}</div>
+      ${(p.selects||[]).length?`<div class="g2">${p.selects.map(x=>`<label>${x.t}<select data-f="${x.f}"><option value="">—</option>${x.o.map(o=>`<option ${v[x.f]===o?'selected':''}>${o}</option>`).join('')}</select></label>`).join('')}</div>`:''}
       <div class="grade" data-g>${esc(gradeOf(v.score,grades))}</div></div>`;
   }).join('');
 }
@@ -199,7 +205,7 @@ $('fRec').addEventListener('submit',async e=>{
   const err=t=>{$('rMsg').className='msg err';$('rMsg').textContent=t;};
   const tracks={};
   for(const [k,parts] of Object.entries(drafts)){
-    const filled=parts.filter(p=>p.score||p.from||p.topic);
+    const filled=parts.filter(p=>p.score||p.from||p.topic||Object.keys(p).some(f=>!['k','t','score','from','to','topic','e1','e2'].includes(f)&&p[f]));
     if(!filled.length) continue;
     for(const p of filled){ if(p.score!==''&&p.score!==undefined&&(isNaN(p.score)||+p.score<0||+p.score>100)) return err(`الدرجة في «${p.t}» يجب أن تكون بين 0 و100.`); }
     const sc=filled.filter(p=>p.score!=='').map(p=>+p.score);
@@ -214,7 +220,9 @@ $('fRec').addEventListener('submit',async e=>{
       teacherIds:cur.teacherIds||[],guardianUid:cur.guardianUid||null,studentUid:cur.uid||null,
       date:$('rDate').value||todayStr(),attendance:att,tracks:att==='absent'?{}:tracks,note:$('rNote').value.trim().slice(0,1000),createdAt:serverTimestamp()
     });
-    if(att!=='absent'){ const now={seconds:Math.floor(Date.now()/1000),nanoseconds:0}; await updateDoc(doc(db,'students',cur.id),{lastSession:serverTimestamp()}); cur.lastSession=now; }
+    if(att!=='absent'){ const now={seconds:Math.floor(Date.now()/1000),nanoseconds:0}; const upd={lastSession:serverTimestamp()};
+      if(tracks.tarbiya){ cur.progress={...(cur.progress||{}),tarbiyaN:(cur.progress?.tarbiyaN||0)+1}; upd.progress=cur.progress; }
+      await updateDoc(doc(db,'students',cur.id),upd); cur.lastSession=now; }
     $('dRec').close(); render(); toast('حُفظت الجلسة');
   }catch(ex){console.error(ex);err('تعذّر الحفظ: '+(ex.message||''));$('rSave').disabled=false;$('rSave').textContent='حفظ الجلسة';}
 });
@@ -228,21 +236,39 @@ async function openFile(id){
     const qy=isOverseer(ME)?query(collection(db,'sessions'),where('studentId','==',id)):query(collection(db,'sessions'),where('studentId','==',id),where('teacherIds','array-contains',ME.uid));
     const ss=(await getDocs(qy)).docs.map(d=>d.data()).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,20);
     $('fLog').innerHTML=ss.length?ss.map(x=>`<div class="e"><div class="row" style="justify-content:space-between"><b>${esc(x.date)}</b><span class="chip ${x.attendance==='absent'?'warn':''}">${ATTEND[x.attendance]||''}</span></div>
-      ${Object.entries(x.tracks||{}).map(([k,t])=>`<div>${esc(TRACKS.find(y=>y.k===k)?.n||k)}: ${t.parts.map(p=>esc([p.topic,p.from&&p.to?p.from+' – '+p.to:p.from].filter(Boolean).join(' '))).filter(Boolean).join('، ')} ${t.score!==null?`· <b>${t.score}</b> ${esc(t.grade)}`:''}</div>`).join('')}
+      ${Object.entries(x.tracks||{}).map(([k,t])=>`<div>${esc(TRACKS.find(y=>y.k===k)?.n||k)}: ${t.parts.map(p=>esc([p.topic,p.from&&p.to?p.from+' – '+p.to:p.from,p.kind,p.hw&&('الواجب: '+p.hw),p.und&&('الفهم: '+p.und),p.part&&('المشاركة: '+p.part),p.task&&('التكليف: '+p.task)].filter(Boolean).join(' · '))).filter(Boolean).join('، ')} ${t.score!==null?`· <b>${t.score}</b> ${esc(t.grade)}`:''}</div>`).join('')}
       ${x.note?`<div class="muted small">ملاحظة: ${esc(x.note)}</div>`:''}<div class="muted small">المعلم: ${esc(x.teacherName)}</div></div>`).join(''):'<div class="muted small">لا توجد جلسات مسجلة بعد.</div>';
   }catch(e){console.error(e);$('fLog').innerHTML='<div class="msg err" style="display:block">تعذّر تحميل السجل.</div>';}
 }
 function drawDone(){
-  $('fDone').innerHTML=myTracks(cur).map(t=>{const d=cur.trackDone?.[t.k];
-    return `<div class="done-row"><span>${t.n}</span>${d?`<span class="row"><span class="chip">أُتمّ ✓</span><button class="btn ghost sm" data-undo="${t.k}">تراجع</button></span>`:`<button class="btn out sm" data-done="${t.k}">أتمّ الطالب هذا المسار</button>`}</div>`;}).join('')
-    +'<div class="small muted">عند إتمام المسارات الأربعة واجتياز اختباراتها يُرفع الطالب للمشرف لاعتماد إكمال المستوى.</div>';
+  const L=(CURR?.levels||[])[(cur.level||1)-1];
+  $('fDone').innerHTML=myTracks(cur).map(t=>{
+    const d=cur.trackDone?.[t.k], ps=cur.testPassed?.[t.k], pct=trackPct(cur,t.k);
+    let ctl='';
+    if(t.k==='hifz') ctl=`<div class="row">${(L?.juz||[]).map(j=>`<label class="jzc"><input type="checkbox" data-hj="${j}" ${(cur.progress?.hifzJuz||[]).includes(j)?'checked':''}> الجزء ${j}</label>`).join('')}</div>`;
+    else if(t.k==='tarbiya') ctl=`<div class="small muted">${cur.progress?.tarbiyaN||0} من 16 درساً تربوياً مسجّلاً (تُحسب تلقائياً من الجلسات)</div>`;
+    else ctl=`<div class="row"><label style="flex-direction:row;align-items:center;gap:8px">نسبة الإنجاز<input type="number" min="0" max="100" data-pc="${t.k}" value="${pct}" style="width:90px">٪</label><button class="btn ghost sm" data-pcs="${t.k}">حفظ</button></div>`;
+    return `<div class="req2"><div class="row" style="justify-content:space-between"><b>${t.n}</b><span class="chip ${pct>=100?'':'gray'}">${pct}٪</span></div>
+      <div class="pbar"><em style="width:${pct}%"></em></div>${ctl}
+      <div class="row">${d?`<span class="chip">أتمّ المتطلبات ✓</span><button class="btn ghost sm" data-undo="${t.k}">تراجع</button>`:`<button class="btn out sm" data-done="${t.k}">أتمّ متطلبات المسار</button>`}
+      ${ps?`<span class="chip">اجتاز الاختبار ✓</span><button class="btn ghost sm" data-tundo="${t.k}">تراجع</button>`:`<button class="btn out sm" data-tpass="${t.k}">اجتاز اختبار المسار</button>`}</div></div>`;}).join('')
+    +'<div class="small muted">لا يُرفع الطالب لاعتماد المستوى إلا بعد إتمام متطلبات المسارات الأربعة واجتياز اختباراتها.</div>';
 }
+async function saveStudent(upd,msg){ try{ await updateDoc(doc(db,'students',cur.id),upd); Object.assign(cur,upd); drawDone(); render(); toast(msg); }catch(ex){ toast('تعذّر الحفظ',true); } }
 $('fDone').onclick=async e=>{
-  const d=e.target.closest('[data-done]'),u=e.target.closest('[data-undo]'); if(!d&&!u) return;
-  const k=(d||u).dataset[d?'done':'undo']; const td={...(cur.trackDone||{}),[k]:!!d};
-  if(d&&!confirm('تأكيد: أتمّ الطالب مسار «'+TRACKS.find(t=>t.k===k).n+'» في هذا المستوى؟')) return;
-  try{ await updateDoc(doc(db,'students',cur.id),{trackDone:td}); cur.trackDone=td; drawDone(); toast(d?'سُجّل إتمام المسار':'أُلغي الإتمام'); }
-  catch(ex){ toast('تعذّر الحفظ',true); }
+  const g=(a)=>e.target.closest(`[data-${a}]`)?.dataset[a];
+  const tn=k=>TRACKS.find(t=>t.k===k).n;
+  let k;
+  if((k=g('done'))){ if(!confirm(`تأكيد: أتمّ الطالب متطلبات «${tn(k)}» في هذا المستوى؟`)) return; return saveStudent({trackDone:{...(cur.trackDone||{}),[k]:true}},'سُجّل إتمام المتطلبات'); }
+  if((k=g('undo'))) return saveStudent({trackDone:{...(cur.trackDone||{}),[k]:false}},'أُلغي');
+  if((k=g('tpass'))){ if(!confirm(`تأكيد: اجتاز الطالب اختبار «${tn(k)}»؟`)) return; return saveStudent({testPassed:{...(cur.testPassed||{}),[k]:true}},'سُجّل اجتياز الاختبار'); }
+  if((k=g('tundo'))) return saveStudent({testPassed:{...(cur.testPassed||{}),[k]:false}},'أُلغي');
+  if((k=g('pcs'))){ const v=Math.max(0,Math.min(100,+document.querySelector(`[data-pc="${k}"]`).value||0)); return saveStudent({progress:{...(cur.progress||{}),[k]:v}},'حُفظت النسبة'); }
+};
+$('fDone').onchange=e=>{
+  const j=e.target.dataset.hj; if(!j) return;
+  const set=new Set(cur.progress?.hifzJuz||[]); e.target.checked?set.add(+j):set.delete(+j);
+  saveStudent({progress:{...(cur.progress||{}),hifzJuz:[...set].sort((a,b)=>b-a)}},'حُفظ الحفظ الجديد');
 };
 $('fClose').onclick=()=>$('dFile').close();
 async function loadMsgs(){

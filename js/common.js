@@ -102,10 +102,25 @@ export const TRACK_PARTS = {
     { k: "near", t: "المراجعة القريبة", range: true, errors: true },
     { k: "far", t: "المراجعة البعيدة", range: true, errors: true }
   ],
-  matn: [{ k: "main", t: "تسميع المتن", range: true, errors: true, rangeHint: "من بيت/حديث إلى بيت/حديث" }],
-  sharh: [{ k: "main", t: "درس الشرح", topic: true }],
-  tarbiya: [{ k: "main", t: "الدرس التربوي", topic: true }]
+  matn: [{ k: "main", t: "تسميع المتن", range: true, errors: true, rangeHint: "من بيت/حديث إلى بيت/حديث",
+    selects: [{ f: "kind", t: "النوع", o: ["حفظ جديد", "مراجعة", "اختبار"] }] }],
+  sharh: [{ k: "main", t: "درس الشرح", topic: true,
+    selects: [{ f: "hw", t: "الواجب", o: ["أنجزه", "أنجزه جزئياً", "لم يُنجزه", "لا واجب"] }, { f: "und", t: "مستوى الفهم", o: ["ممتاز", "جيد جداً", "جيد", "ضعيف"] }] }],
+  tarbiya: [{ k: "main", t: "الدرس التربوي", topic: true,
+    selects: [{ f: "part", t: "المشاركة", o: ["فاعلة", "متوسطة", "ضعيفة"] }, { f: "task", t: "التكليف العملي", o: ["نُفّذ", "نُفّذ جزئياً", "لم يُنفّذ", "لا تكليف"] }] }]
 };
+// أدوار المسارات (من يُسند لكل مسار)
+export const TRACK_ROLES = { hifz: "معلم الحفظ", matn: "مدرّس المتن", sharh: "مدرّس الشرح", tarbiya: "المشرف التربوي" };
+// حالات الطالب
+export const STATUS = { active: "نشط", paused: "متوقف", passed: "مجتاز", failed: "غير مجتاز" };
+// نسبة الإنجاز في كل مسار (من 100)
+export function trackPct(s, k) {
+  const p = s.progress || {};
+  if (k === "hifz") return Math.round(((p.hifzJuz || []).length / 4) * 100);
+  if (k === "tarbiya") return Math.min(100, Math.round(((p.tarbiyaN || 0) / 16) * 100));
+  return Math.max(0, Math.min(100, +p[k] || 0));
+}
+export const overallPct = (s) => Math.round(TRACKS.reduce((a, t) => a + trackPct(s, t.k), 0) / TRACKS.length);
 export const ATTEND = { present: "حاضر", late: "متأخر", excused: "بعذر", absent: "غائب" };
 export const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 

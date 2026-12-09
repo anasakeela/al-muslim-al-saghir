@@ -47,7 +47,7 @@ service cloud.firestore {
       );
       // المعلم يؤشّر على إتمام مساراته ويحدّث تاريخ آخر رصد فقط
       allow update: if hasRole('teacher') && request.auth.uid in resource.data.teacherIds
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trackDone','lastSession']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trackDone','lastSession','testPassed','progress']);
     }
 
     // الجلسات: يكتبها المعلم لطلابه، ويقرؤها معلمو الطالب وولي أمره والطالب نفسه

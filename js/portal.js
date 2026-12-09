@@ -1,6 +1,6 @@
 // لوحة الطالب وولي الأمر (مشتركة)
 import { db } from "./firebase.js";
-import { esc, $, toast, TRACKS, LEVELS, LEVEL_JUZ, ATTEND, fmtDate } from "./common.js";
+import { esc, $, toast, TRACKS, LEVELS, LEVEL_JUZ, ATTEND, fmtDate, trackPct, STATUS } from "./common.js";
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const trackName = (k) => TRACKS.find((t) => t.k === k)?.n || k;
@@ -30,14 +30,14 @@ export async function loadStudentData(st, me) {
 // ملخص المستوى والمسارات
 export function summaryHTML(st, d) {
   const lv = st.level || 1;
-  const done = TRACKS.filter((t) => st.trackDone?.[t.k]).length;
+  const done = TRACKS.filter((t) => st.trackDone?.[t.k] && st.testPassed?.[t.k]).length;
   const held = d.sessions.filter((s) => s.attendance !== "absent").length;
   const att = d.sessions.length ? Math.round((held / d.sessions.length) * 100) : null;
   const avgOf = (k) => {
     const sc = d.sessions.flatMap((s) => (s.tracks?.[k]?.score ?? null) === null ? [] : [s.tracks[k].score]).slice(0, 10);
     return sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : null;
   };
-  const khatm = st.status === "khatm";
+  const khatm = st.status === "khatm" || st.khatm;
   return `
   <div class="card hero2">
     <div><small>${khatm ? "أتمّ المستويات السبعة" : "المستوى الحالي"}</small><b>${khatm ? "خاتم للقرآن الكريم ✦" : "المستوى " + LEVELS[lv - 1]}</b>
@@ -49,18 +49,22 @@ export function summaryHTML(st, d) {
     <div class="card"><b>${att === null ? "—" : att + "٪"}</b><span>نسبة الحضور</span></div>
     <div class="card"><b>${st.history?.length || 0}</b><span>مستوى معتمد</span></div>
   </div>
-  ${(st.history || []).length ? `<h2>الشهادات</h2><div class="card list">${st.history.map((h) => `<div class="item"><div><div class="t">${+h.level >= 7 ? "شهادة ختم القرآن الكريم" : "شهادة إتمام المستوى " + LEVELS[h.level - 1]}</div><div class="s">${esc(fmtDate(h.approvedAt))}</div></div><a class="btn pri sm" href="certificate.html?sid=${st.id}&lv=${h.level}">عرض وطباعة</a></div>`).join("")}</div>` : ""}
+  ${(st.history || []).filter((h) => h.result !== "fail").length ? `<h2>الشهادات</h2><div class="card list">${st.history.filter((h) => h.result !== "fail").map((h) => `<div class="item"><div><div class="t">${+h.level >= 7 ? "شهادة ختم القرآن الكريم" : "شهادة إتمام المستوى " + LEVELS[h.level - 1]}</div><div class="s">${esc(fmtDate(h.approvedAt))}</div></div><a class="btn pri sm" href="certificate.html?sid=${st.id}&lv=${h.level}">عرض وطباعة</a></div>`).join("")}</div>` : ""}
+  ${st.status && st.status !== "active" && STATUS[st.status] ? `<div class="card" style="padding:12px 16px"><b>حالة الطالب:</b> ${STATUS[st.status]}</div>` : ""}
+  <div class="card" style="padding:12px 16px;font-size:14px;line-height:2"><b>الحفظ السابق:</b> ${(st.priorJuz || []).length ? "الأجزاء " + esc(st.priorJuz.join("، ")) : "—"}<br><b>الحفظ الجديد في هذا المستوى:</b> ${(st.progress?.hifzJuz || []).length ? "الأجزاء " + esc(st.progress.hifzJuz.join("، ")) : "لم يكتمل جزء بعد"}</div>
   <h2>المسارات</h2>
   <div class="card list">${TRACKS.map((t) => {
-    const a = avgOf(t.k);
-    return `<div class="item"><div><div class="t">${t.n}</div><div class="s">${a === null ? "لا تسجيلات بعد" : "متوسط آخر الدرجات: " + a}</div></div>${st.trackDone?.[t.k] ? '<span class="chip">مكتمل ✓</span>' : '<span class="chip gray">جارٍ</span>'}</div>`;
-  }).join("")}</div>`;
+    const a = avgOf(t.k), pct = trackPct(st, t.k);
+    return `<div class="item" style="flex-direction:column;align-items:stretch;gap:6px"><div class="row" style="justify-content:space-between"><div class="t">${t.n}</div><div class="row">${st.trackDone?.[t.k] ? '<span class="chip">المتطلبات ✓</span>' : ""}${st.testPassed?.[t.k] ? '<span class="chip">الاختبار ✓</span>' : '<span class="chip gray">الاختبار لم يُجتز بعد</span>'}</div></div>
+      <div class="row" style="flex-wrap:nowrap"><div class="pbar" style="flex:1;max-width:none;margin:0"><em style="width:${pct}%"></em></div><b style="font-size:14px">${pct}٪</b></div>
+      <div class="s">${a === null ? "لا تسجيلات بعد" : "متوسط آخر الدرجات: " + a}</div></div>`;
+  }).join("")}</div>`
 }
 
 export function levelsHTML(st, C) {
-  const lv = st.level || 1, khatm = st.status === "khatm";
+  const lv = st.level || 1, khatm = st.status === "khatm" || st.khatm;
   return `<div class="card lvl">${LEVELS.map((n, i) => {
-    const h = (st.history || []).find((x) => +x.level === i + 1);
+    const h = (st.history || []).find((x) => +x.level === i + 1 && x.result !== "fail");
     const state = h || (khatm && i === 6) ? "done" : i + 1 === lv ? "cur" : i + 1 < lv ? "done" : "next";
     const dn = TRACKS.filter((t) => st.trackDone?.[t.k]).length;
     const L = C?.levels?.[i];
@@ -81,7 +85,7 @@ export function sessionsHTML(d) {
   if (!d.sessions.length) return '<div class="card empty">لا توجد جلسات مسجلة بعد.</div>';
   return d.sessions.slice(0, 15).map((x) => `<div class="card e">
     <div class="row" style="justify-content:space-between"><b>${esc(x.date)}</b><span class="chip ${x.attendance === "absent" ? "warn" : ""}">${ATTEND[x.attendance] || ""}</span></div>
-    ${Object.entries(x.tracks || {}).map(([k, t]) => `<div>${esc(trackName(k))}: ${t.parts.map((p) => esc([p.topic, p.from && p.to ? p.from + " – " + p.to : p.from].filter(Boolean).join(" "))).filter(Boolean).join("، ")} ${t.score !== null ? `· <b>${t.score}</b> ${esc(t.grade)}` : ""}</div>`).join("")}
+    ${Object.entries(x.tracks || {}).map(([k, t]) => `<div>${esc(trackName(k))}: ${t.parts.map((p) => esc([p.topic, p.from && p.to ? p.from + " – " + p.to : p.from, p.kind, p.hw && "الواجب: " + p.hw, p.und && "الفهم: " + p.und, p.part && "المشاركة: " + p.part, p.task && "التكليف: " + p.task].filter(Boolean).join(" · "))).filter(Boolean).join("، ")} ${t.score !== null ? `· <b>${t.score}</b> ${esc(t.grade)}` : ""}</div>`).join("")}
     ${x.note ? `<div class="note">${esc(x.note)}</div>` : ""}
     <div class="muted small">المعلم: ${esc(x.teacherName)}</div></div>`).join("");
 }

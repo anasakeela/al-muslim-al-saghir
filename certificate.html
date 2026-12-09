@@ -47,7 +47,7 @@ $('print').onclick=()=>window.print();
 const q=new URLSearchParams(location.search), sid=q.get('sid'), lv=+q.get('lv');
 guard(['student','guardian','teacher','viewer'],async()=>{
   let st=null; try{ const d=await getDoc(doc(db,'students',sid)); st=d.exists()?d.data():null; }catch(e){}
-  const h=st?.history?.find(x=>+x.level===lv);
+  const h=st?.history?.find(x=>+x.level===lv&&x.result!=='fail');
   if(!st||!h){ $('out').innerHTML='<div class="card err" style="padding:24px">لا توجد شهادة معتمدة لهذا المستوى.</div>'; $('print').hidden=true; return; }
   const d=new Date(h.approvedAt);
   const greg=d.toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'});

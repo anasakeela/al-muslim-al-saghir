@@ -212,9 +212,14 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
     <label>المستوى<select id="sLevel"></select></label>
     <label>حالة الحفظ<select id="sMemo"><option value="non">غير حافظ (يحفظ جديداً)</option><option value="hafiz">حافظ / مثبِّت</option></select></label>
   </div>
+  <div class="g2">
+    <label>حالة الطالب<select id="sStatus"><option value="active">نشط</option><option value="paused">متوقف</option><option value="passed">مجتاز</option><option value="failed">غير مجتاز</option></select></label>
+    <label>تاريخ الالتحاق<input id="sJoin" type="date"></label>
+  </div>
+  <label>الحفظ السابق قبل الالتحاق (أرقام الأجزاء)<input id="sPrior" placeholder="مثلاً: 30، 29"></label>
   <label>الحلقة<select id="sHalaqa"></select></label>
   <div>
-    <div style="font-weight:700;margin-bottom:6px">معلم كل مسار</div>
+    <div style="font-weight:700;margin-bottom:6px">المعلمون والمشرف التربوي</div>
     <div class="tracks" id="sTracks"></div>
   </div>
   <fieldset id="gBox" style="border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px">
@@ -231,7 +236,8 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
     <div class="phbox"><div id="sPhPrev"></div><label class="btn ghost sm" style="flex-direction:row;cursor:pointer">اختيار صورة<input type="file" id="sPhoto" accept="image/*" hidden></label><button type="button" class="btn danger sm" id="sPhDel" hidden>حذف الصورة</button></div>
     <label class="row" style="flex-direction:row;font-weight:400;margin-top:8px"><input type="checkbox" id="sPhOk" style="width:22px;min-height:22px;flex:none"><span>وافق ولي الأمر على حفظ صورة ابنه داخل المنصة فقط.</span></label>
   </div>
-  <label>ملاحظات<textarea id="sNotes" rows="2"></textarea></label>
+  <label>الملاحظات التربوية<textarea id="sNotesT" rows="2"></textarea></label>
+  <label>الملاحظات الإدارية<textarea id="sNotes" rows="2"></textarea></label>
   <div class="msg" id="sMsg"></div>
   <div class="row"><button class="btn pri" id="sSave" value="x" style="flex:1">حفظ</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
 </form></dialog>
@@ -315,6 +321,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 import { db, auth } from "./js/firebase.js";
 import { COUNTRIES, matchCountry } from "./js/countries.js";
 import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js";
+import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr } from "./js/common.js";
 import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -451,8 +458,8 @@ function renderStudents(){
     .filter(s=>!f||(f==='-'?!s.halaqaId:s.halaqaId===f))
     .sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   $('studentList').innerHTML=list.length?list.map(s=>`<div class="item">
-    <div class="who">${avatar(s.name,photoOf(s.id))}<div><div class="t">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''}</div>
-    <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · ${esc(hName(s.halaqaId))} · <bdi>${esc(s.username||'')}</bdi></div></div></div>
+    <div class="who">${avatar(s.name,photoOf(s.id))}<div><div class="t">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''} ${s.status&&s.status!=='active'&&STATUS[s.status]?`<span class="chip ${s.status==='failed'?'warn':'gray'}">${STATUS[s.status]}</span>`:''}</div>
+    <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · ${esc(hName(s.halaqaId))} · الإنجاز ${overallPct(s)}٪ · <bdi>${esc(s.username||'')}</bdi></div></div></div>
     <div class="row"><a class="btn ghost sm" href="portal.html?sid=${s.id}">صفحته</a><button class="btn ghost sm" data-cr="${s.id}">بيانات الدخول</button><button class="btn ghost sm" data-ed="${s.id}">تعديل</button><button class="btn danger sm" data-del="${s.id}">حذف</button></div>
   </div>`).join(''):'<div class="empty">لا يوجد طلاب'+(q||f?' بهذا البحث':' بعد')+'.</div>';
 }
@@ -477,7 +484,7 @@ const confirmBox=t=>window.confirm(t);
 function fillSelect(el,items,val,empty){el.innerHTML=(empty?`<option value="">${empty}</option>`:'')+items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('');el.value=val||'';}
 $('sLevel').innerHTML=LEVELS.map((l,i)=>`<option value="${i+1}">المستوى ${l} (الأجزاء ${LEVEL_JUZ[i]})</option>`).join('');
 function drawTracks(vals){
-  $('sTracks').innerHTML=TRACKS.map(t=>`<label><span>${t.n}</span><select data-tr="${t.k}"></select></label>`).join('');
+  $('sTracks').innerHTML=TRACKS.map(t=>`<label><span>${TRACK_ROLES[t.k]}</span><select data-tr="${t.k}"></select></label>`).join('');
   document.querySelectorAll('[data-tr]').forEach(sel=>fillSelect(sel,teachers(),vals?.[sel.dataset.tr],'— لم يُحدَّد —'));
 }
 $('sHalaqa').onchange=()=>{ // اقتراح معلم الحلقة لكل المسارات الفارغة
@@ -502,6 +509,10 @@ function openStudent(id,req){
   $('sGPhone').value=s.guardianPhone||req?.phone||'';
   $('gBox').disabled=!!id;
   $('sNotes').value=s.notes||req?.notes||'';
+  $('sNotesT').value=s.notesT||'';
+  $('sStatus').value=s.status&&STATUS[s.status]?s.status:'active';
+  $('sJoin').value=s.joinDate||todayStr();
+  $('sPrior').value=(s.priorJuz||req?.test?.juz||req?.juz||[]).join('، ');
   phData=undefined; const ph=id?photoOf(id):(req?.photo||''); if(!id&&ph) phData=ph;
   $('sPhOk').checked=!!ph&&(!!id||!!req?.photoConsent); drawPh(ph);
   $('sMsg').className='msg';$('sSave').disabled=false;$('sSave').textContent='حفظ';
@@ -516,7 +527,8 @@ $('fStudent').addEventListener('submit',async e=>{
   const name=$('sName').value.trim(); if(name.length<3) return err('اكتب اسم الطالب.');
   const trackTeachers={}; document.querySelectorAll('[data-tr]').forEach(sel=>{if(sel.value) trackTeachers[sel.dataset.tr]=sel.value;});
   const data={name,birth:$('sBirth').value,country:$('sCountry').value.trim(),level:+$('sLevel').value,memo:$('sMemo').value,
-    halaqaId:$('sHalaqa').value||null,trackTeachers,teacherIds:[...new Set(Object.values(trackTeachers))],notes:$('sNotes').value.trim()};
+    halaqaId:$('sHalaqa').value||null,trackTeachers,teacherIds:[...new Set(Object.values(trackTeachers))],notes:$('sNotes').value.trim(),
+    notesT:$('sNotesT').value.trim(),status:$('sStatus').value,joinDate:$('sJoin').value,priorJuz:$('sPrior').value.split(/[،,\s]+/).map(Number).filter(n=>n>=1&&n<=30)};
   $('sSave').disabled=true;$('sSave').textContent='جارٍ الحفظ…';
   try{
     if(editingId){
@@ -774,23 +786,28 @@ function suggestText(juz){
 
 // اعتماد إكمال المستوى
 const ready=()=>S.students.filter(s=>s.status!=='archived'&&TRACKS.every(t=>s.trackDone?.[t.k]));
+const allTests=s=>TRACKS.every(t=>s.testPassed?.[t.k]);
 function renderApprovals(){
-  const r=ready(); $('apCount').hidden=!r.length; $('apCount').textContent=r.length;
+  const r=ready(); const n=r.filter(allTests).length; $('apCount').hidden=!n; $('apCount').textContent=n;
   $('apList').innerHTML=r.length?r.map(s=>`<div class="card req">
     <div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><span class="chip">المستوى ${LEVELS[(s.level||1)-1]}</span></div>
-    <div class="small">${TRACKS.map(t=>`${t.n}: ${esc(tName(s.trackTeachers?.[t.k]))} ✓`).join(' · ')}</div>
+    <div class="small" style="display:flex;flex-direction:column;gap:4px">${TRACKS.map(t=>`<div>${t.n} (${esc(tName(s.trackTeachers?.[t.k]))}): المتطلبات ✓ · ${trackPct(s,t.k)}٪ · ${s.testPassed?.[t.k]?'<b style="color:var(--gd)">اجتاز الاختبار ✓</b>':'<b style="color:var(--bad)">لم يجتز الاختبار بعد</b>'}</div>`).join('')}</div>
     <label>ملاحظة المشرف<textarea rows="2" data-note="${s.id}" placeholder="تظهر في ملف الطالب"></textarea></label>
-    <div class="row"><button class="btn pri sm" data-ap="${s.id}">${(s.level||1)>=7?'اعتماد الختم':'اعتماد ونقله للمستوى التالي'}</button><button class="btn ghost sm" data-back="${s.id}">إعادة للاستكمال</button></div>
+    <div class="row"><button class="btn pri sm" data-ap="${s.id}" ${allTests(s)?'':'disabled title="يلزم اجتياز اختبارات المسارات الأربعة"'}>${(s.level||1)>=7?'اعتماد الاجتياز والختم':'اعتماد الاجتياز ونقله للمستوى التالي'}</button><button class="btn ghost sm" data-back="${s.id}">إعادة للاستكمال</button><button class="btn danger sm" data-fail="${s.id}">غير مجتاز – يعيد المستوى</button></div>
   </div>`).join(''):'<div class="card empty">لا توجد طلبات اعتماد الآن.</div>';
 }
 $('apList').onclick=async e=>{
-  const a=e.target.closest('[data-ap]'),b=e.target.closest('[data-back]'); if(!a&&!b) return;
-  const s=S.students.find(x=>x.id===(a||b).dataset[a?'ap':'back']);
+  const a=e.target.closest('[data-ap]'),b=e.target.closest('[data-back]'),f=e.target.closest('[data-fail]'); if(!a&&!b&&!f) return;
+  const s=S.students.find(x=>x.id===(a||b||f).dataset[a?'ap':b?'back':'fail']);
   if(b){ await updateDoc(doc(db,'students',s.id),{trackDone:{}}); s.trackDone={}; renderAll(); return toast('أُعيد للاستكمال'); }
+  if(f){ const note=document.querySelector(`[data-note="${s.id}"]`).value.trim(); if(!confirm(`تسجيل «${s.name}» غير مجتاز للمستوى ${LEVELS[(s.level||1)-1]}؟ سيعيد المستوى من جديد.`)) return;
+    await updateDoc(doc(db,'students',s.id),{status:'failed',trackDone:{},testPassed:{},progress:{},history:arrayUnion({level:s.level||1,result:'fail',approvedAt:new Date().toISOString(),note})}); await loadAll(); return toast('سُجّل غير مجتاز'); }
+  if(!allTests(s)) return toast('يلزم اجتياز اختبارات المسارات الأربعة',true);
   const lv=s.level||1, note=document.querySelector(`[data-note="${s.id}"]`).value.trim();
   if(!confirm(`اعتماد إكمال «${s.name}» للمستوى ${LEVELS[lv-1]}؟`)) return;
-  const entry={level:lv,approvedAt:new Date().toISOString(),note};
-  const upd=lv>=7?{status:'khatm',trackDone:{},history:arrayUnion(entry)}:{level:lv+1,trackDone:{},history:arrayUnion(entry)};
+  const entry={level:lv,result:'pass',approvedAt:new Date().toISOString(),note};
+  const reset={trackDone:{},testPassed:{},progress:{},history:arrayUnion(entry)};
+  const upd=lv>=7?{...reset,status:'passed',khatm:true}:{...reset,level:lv+1,status:'active'};
   await updateDoc(doc(db,'students',s.id),upd); await loadAll(); toast(lv>=7?'اعتُمد الختم، بارك الله فيه':'نُقل للمستوى '+LEVELS[lv]);
 };
 
