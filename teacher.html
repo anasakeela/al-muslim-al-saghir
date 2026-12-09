@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209k">
+<link rel="stylesheet" href="css/style.css?v=20261209l">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -111,11 +111,11 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db } from "./js/firebase.js?v=20261209k";
-import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js?v=20261209k";
-import { loadCurriculum, currentWeek } from "./js/curriculum.js?v=20261209k";
-import { STATUS, trackPct, overallPct, passRulesOf, passCheck } from "./js/common.js?v=20261209k";
-import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js?v=20261209k";
+import { db } from "./js/firebase.js?v=20261209l";
+import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js?v=20261209l";
+import { loadCurriculum, currentWeek } from "./js/curriculum.js?v=20261209l";
+import { STATUS, trackPct, overallPct, passRulesOf, passCheck } from "./js/common.js?v=20261209l";
+import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js?v=20261209l";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, setDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 let ME=null, students=[], halaqat=[], photos={}, joins=[], cyByH={}, CURR=null, PASS=null, grades=null, filter='all', cur=null, curTrack=null, att='present';
@@ -176,14 +176,30 @@ function render(){
     return `<div class="card st"><div class="stop">${avatar(s.name,photos[s.id])}
       <div style="flex:1"><div class="n">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''} ${s.status&&s.status!=='active'?`<span class="chip ${s.status==='failed'?'warn':'gray'}">${STATUS[s.status]}</span>`:''} ${isLate(s)&&s.status!=='paused'?'<span class="chip warn">'+(d===null?'لم يُرصد بعد':'آخر رصد قبل '+d+' يوماً')+'</span>':''}</div>
       <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · الإنجاز ${overallPct(s)}٪ · مساراتي: ${esc(tr)}</div></div></div>
-      <div class="acts"><button class="btn pri sm" data-rec="${s.id}">تسجيل جلسة</button><button class="btn ghost sm" data-file="${s.id}">الملف</button>
+      <div class="acts"><button class="btn pri sm" data-rec="${s.id}">تسجيل جلسة</button><button class="btn ghost sm" data-file="${s.id}">الملف</button>${allDone(s)?'<span class="chip">أتمّ المستوى ✓</span>':`<button class="btn out sm" data-all="${s.id}">أتمّ المستوى كاملاً</button>`}
       ${s.guardianPhone?`<a class="btn ghost sm" target="_blank" rel="noopener" href="${waLink(s.guardianPhone,'السلام عليكم، معكم معلم '+s.name+' من منصة المسلم الصغير.')}">واتساب ولي الأمر</a>`:''}</div>${quickHTML(s)}</div>`;
   }).join(''):`<div class="card empty">${students.length?'لا يوجد طلاب بهذا البحث.':'لم يُسند إليك طلاب بعد. يسندهم المشرف من لوحته.'}</div>`;
 }
 $('q').oninput=render;
 $('chips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;render();}};
-$('list').onclick=e=>{const r=e.target.closest('[data-rec]'),f=e.target.closest('[data-file]'),q=e.target.closest('[data-qok]');if(r)openRec(r.dataset.rec);if(f)openFile(f.dataset.file);if(q)quickSave(q.dataset.qok,q);};
+$('list').onclick=e=>{const al=e.target.closest('[data-all]');if(al)return markAll(al.dataset.all);const r=e.target.closest('[data-rec]'),f=e.target.closest('[data-file]'),q=e.target.closest('[data-qok]');if(r)openRec(r.dataset.rec);if(f)openFile(f.dataset.file);if(q)quickSave(q.dataset.qok,q);};
 $('meets').onclick=e=>{const b=e.target.closest('[data-hl]');if(b)openHal(b.dataset.hl);};
+
+// إتمام المستوى كاملاً بضغطة واحدة (لمساراتي فقط)
+function allDone(s){ const tr=myTracks(s); return tr.length>0&&tr.every(t=>s.trackDone?.[t.k]&&(!PASS?.[t.k]?.test||s.testPassed?.[t.k])); }
+async function markAll(id){
+  const s=students.find(x=>x.id===id), tr=myTracks(s); if(!tr.length) return toast('لم يُسند إليك أي مسار لهذا الطالب',true);
+  const tests=tr.filter(t=>PASS?.[t.k]?.test);
+  if(!confirm(`تأكيد: أتمّ «${s.name}» المستوى ${LEVELS[(s.level||1)-1]} في: ${tr.map(t=>t.n).join('، ')}${tests.length?`، واجتاز اختبار ${tests.map(t=>t.k==='matn'?'المتن':t.n).join(' و')}`:''}؟`)) return;
+  const L=(CURR?.levels||[])[(s.level||1)-1];
+  const upd={trackDone:{...(s.trackDone||{})},testPassed:{...(s.testPassed||{})},progress:{...(s.progress||{})}};
+  tr.forEach(t=>{ upd.trackDone[t.k]=true; if(PASS?.[t.k]?.test) upd.testPassed[t.k]=true;
+    if(t.k==='hifz') upd.progress.hifzJuz=[...new Set([...(upd.progress.hifzJuz||[]),...(L?.juz||[])])].sort((a,b)=>b-a);
+    else if(t.k==='tarbiya') upd.progress.tarbiyaN=Math.max(16,upd.progress.tarbiyaN||0);
+    else upd.progress[t.k]=100; });
+  try{ await updateDoc(doc(db,'students',id),upd); Object.assign(s,upd); render(); toast('سُجّل إتمام المستوى، ورُفع للمشرف للاعتماد'); }
+  catch(ex){ console.error(ex); toast('تعذّر الحفظ',true); }
+}
 
 // رصد سريع للحفظ من بطاقة الطالب
 function quickHTML(s){
