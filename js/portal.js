@@ -130,7 +130,7 @@ export function runQuiz(q, st, me, onDone) {
       const right = q.questions.filter((x, k) => +ans[k] === +x.answer).length;
       const score = Math.round((right / q.questions.length) * 100);
       dlg.querySelector(".dlg").innerHTML = `<h3>${esc(q.title)}</h3><div class="result"><b>${score}٪</b><span>${right} من ${q.questions.length} إجابات صحيحة</span></div>
-        ${q.questions.map((x, k) => `<div class="small ${+ans[k] === +x.answer ? "ok" : "bad"}">${k + 1}. ${esc(x.q)} — ${+ans[k] === +x.answer ? "✓" : "الصواب: " + esc(x.options[x.answer])}</div>`).join("")}
+        ${q.questions.map((x, k) => `<div class="small ${+ans[k] === +x.answer ? "ok" : "bad"}">${k + 1}. ${esc(x.q)} — ${+ans[k] === +x.answer ? "✓" : "الصواب: " + esc(x.options[x.answer])}${x.ref ? ` <span class="muted">(${esc(x.ref)})</span>` : ""}</div>`).join("")}
         <button class="btn pri" id="qClose">إغلاق</button>`;
       dlg.querySelector("#qClose").onclick = () => dlg.close();
       addDoc(collection(db, "quizResults"), { quizId: q.id, quizTitle: q.title, studentId: st.id, studentUid: st.uid, guardianUid: st.guardianUid || null, teacherIds: st.teacherIds || [], score, answers: ans, createdAt: serverTimestamp() })

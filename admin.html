@@ -294,6 +294,11 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <h3 id="qzTitle">اختبار قصير</h3>
   <div class="g2"><label>المستوى<select id="qLevel"></select></label><label>المسار<select id="qTrack"></select></label></div>
   <label>عنوان الاختبار<input id="qName"></label>
+  <details id="qPasteBox" class="card" style="padding:10px 14px"><summary style="cursor:pointer;font-weight:700;color:var(--g)">لصق أسئلة جاهزة</summary>
+    <div class="small muted" style="margin:6px 0">الصق الأسئلة بهذا الشكل: رقم ثم السؤال، ثم الخيارات (أ) ب) ج) د))، ثم «الجواب: أ». أي ذكر لـ«(البيت …)» يُنقل تلقائياً ليظهر للطالب بعد الإجابة.</div>
+    <textarea id="qPaste" rows="8" placeholder="1. السؤال؟&#10;أ) خيار&#10;ب) خيار&#10;ج) خيار&#10;الجواب: ب"></textarea>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn out sm" id="qParse">تحويل إلى أسئلة</button><span class="small muted" id="qParseMsg"></span></div>
+  </details>
   <div id="qQs" style="display:flex;flex-direction:column;gap:10px"></div>
   <button type="button" class="btn ghost sm" id="qAdd">+ سؤال</button>
   <div class="msg" id="qMsg"></div>
@@ -761,12 +766,40 @@ $('formMat').addEventListener('submit',async e=>{
   if(editM) await updateDoc(doc(db,'materials',editM),d); else await addDoc(collection(db,'materials'),{...d,createdAt:serverTimestamp()});
   $('dMat').close(); $('cLevel').value=d.level; await loadAll(); toast('حُفظت المادة');
 });
+
+// تحويل نص الأسئلة الملصوق إلى أسئلة اختبار
+const LETTERS=['أ','ب','ج','د'];
+function parseQuizText(txt){
+  const out=[]; let cur=null, refs=[];
+  const refRe=/\s*[(（]\s*(?:ال)?(?:بيت|أبيات|الأبيات|موضع)[^)）]*[)）]/g;
+  const take=t=>{ const m=t.match(refRe); if(m) refs.push(...m.map(x=>x.trim().replace(/^[(（]|[)）]$/g,''))); return t.replace(refRe,'').trim(); };
+  const close=()=>{ if(cur&&cur.q){ cur.ref=[...new Set(refs)].join('، '); out.push(cur);} cur=null; refs=[]; };
+  for(let line of String(txt).split(/\r?\n/)){
+    line=line.trim(); if(!line) continue;
+    let m;
+    if((m=line.match(/^(?:الجواب|الإجابة)\s*[:：]?\s*\(?\s*([أابجد])/))){ if(cur){ const L=m[1]==='ا'?'أ':m[1]; cur.answer=Math.max(0,LETTERS.indexOf(L)); } continue; }
+    if((m=line.match(/^([أابجد])\s*[)\-.ـ:]\s*(.+)$/))&&cur){ const L=m[1]==='ا'?'أ':m[1]; const i=LETTERS.indexOf(L); if(i>=0) cur.options[i]=take(m[2]); continue; }
+    if((m=line.match(/^[\d٠-٩]+\s*[.\-)ـ:]\s*(.+)$/))){ close(); cur={q:take(m[1]),options:['','','',''],answer:0}; continue; }
+    if(cur&&!cur.options.some(Boolean)) cur.q+=' '+take(line);
+  }
+  close();
+  return out.filter(x=>x.options.filter(Boolean).length>=2);
+}
+$('qParse').onclick=()=>{
+  const qs=parseQuizText($('qPaste').value);
+  if(!qs.length){ $('qParseMsg').textContent='لم أتعرّف على أسئلة. تأكد من الشكل.'; return; }
+  qDraft=[...qDraft.filter(x=>x.q.trim()),...qs]; drawQs();
+  $('qParseMsg').textContent=`أُضيف ${qs.length} سؤالاً. راجعها ثم اضغط «حفظ الاختبار».`;
+  toast(`أُضيف ${qs.length} سؤالاً، راجعها ثم اضغط «حفظ الاختبار»`);
+  $('qPasteBox').open=false;
+};
+
 function drawQs(){
   $('qQs').innerHTML=qDraft.map((q,i)=>`<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
     <div class="row" style="justify-content:space-between"><b>السؤال ${i+1}</b><button type="button" class="btn danger sm" data-qx="${i}">حذف</button></div>
     <input data-q="${i}" value="${esc(q.q)}" placeholder="نص السؤال">
     ${q.options.map((o,k)=>`<label style="flex-direction:row;align-items:center;gap:8px"><input type="radio" name="ans${i}" data-a="${i}" value="${k}" ${+q.answer===k?'checked':''} style="width:22px;min-height:22px;flex:none" aria-label="الإجابة الصحيحة"><input data-o="${i}-${k}" value="${esc(o)}" placeholder="خيار ${k+1}${k<2?'':' (اختياري)'}"></label>`).join('')}
-    <div class="small muted">اختر الدائرة بجانب الإجابة الصحيحة.</div></div>`).join('');
+    <div class="small muted">اختر الدائرة بجانب الإجابة الصحيحة.${q.ref?' · الموضع: '+esc(q.ref):''}</div></div>`).join('');
 }
 $('qQs').oninput=e=>{const t=e.target;if(t.dataset.q!==undefined)qDraft[t.dataset.q].q=t.value;if(t.dataset.o){const[i,k]=t.dataset.o.split('-');qDraft[i].options[k]=t.value;}};
 $('qQs').onchange=e=>{const t=e.target;if(t.dataset.a!==undefined)qDraft[t.dataset.a].answer=+t.value;};
@@ -775,7 +808,8 @@ $('qAdd').onclick=()=>{qDraft.push({q:'',options:['','','',''],answer:0});drawQs
 function openQuiz(id){
   editQ=id; const q=id?S.quizzes.find(x=>x.id===id):{level:+$('cLevel').value,track:'sharh',questions:[]};
   $('qLevel').value=q.level; $('qTrack').value=q.track; $('qName').value=q.title||''; $('qMsg').className='msg';
-  qDraft=(q.questions||[]).map(x=>({q:x.q,options:[...x.options,'','','',''].slice(0,4),answer:x.answer}));
+  qDraft=(q.questions||[]).map(x=>({q:x.q,options:[...x.options,'','','',''].slice(0,4),answer:x.answer,ref:x.ref||''}));
+  $('qPaste').value=''; $('qParseMsg').textContent=''; $('qPasteBox').open=false;
   if(!qDraft.length) qDraft.push({q:'',options:['','','',''],answer:0});
   drawQs(); $('dQuiz').showModal();
 }
@@ -791,7 +825,7 @@ $('formQuiz').addEventListener('submit',async e=>{
     if(filled.length<2) return err(`السؤال ${i+1} يحتاج خيارين على الأقل.`);
     if(!opts[q.answer]) return err(`حدّد إجابة صحيحة غير فارغة في السؤال ${i+1}.`);
     const ans=opts.slice(0,q.answer+1).filter(Boolean).length-1;
-    qs.push({q:q.q.trim(),options:filled,answer:ans});
+    qs.push({q:q.q.trim(),options:filled,answer:ans,...(q.ref?{ref:q.ref}:{})});
   }
   if(!qs.length) return err('أضف سؤالاً واحداً على الأقل.');
   const d={level:+$('qLevel').value,track:$('qTrack').value,title,questions:qs};
