@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209q">
+<link rel="stylesheet" href="css/style.css?v=20261209r">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -225,10 +225,11 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 <!-- نافذة الطالب -->
 <dialog id="dStudent"><form class="dlg" method="dialog" id="fStudent" novalidate>
   <h3 id="dsTitle">إضافة طالب</h3>
-  <label>اسم الطالب<input id="sName" required></label>
+  <div class="small muted">الحقول المعلَّمة بـ <b class="rq">*</b> إجبارية، والباقي اختياري.</div>
+  <label><span>اسم الطالب<b class="rq">*</b></span><input id="sName" required></label>
   <div class="g2">
-    <label>تاريخ الميلاد<input id="sBirth" type="date"></label>
-    <label>البلد<input id="sCountry"></label>
+    <label><span>تاريخ الميلاد <span class="opt">(اختياري)</span></span><input id="sBirth" type="date"></label>
+    <label><span>البلد <span class="opt">(اختياري)</span></span><input id="sCountry"></label>
   </div>
   <div class="g2">
     <label>المستوى<select id="sLevel"></select></label>
@@ -236,10 +237,10 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   </div>
   <div class="g2">
     <label>حالة الطالب<select id="sStatus"><option value="active">نشط</option><option value="paused">متوقف</option><option value="passed">مجتاز</option><option value="failed">غير مجتاز</option></select></label>
-    <label>تاريخ الالتحاق<input id="sJoin" type="date"></label>
+    <label><span>تاريخ الالتحاق <span class="opt">(اختياري)</span></span><input id="sJoin" type="date"></label>
   </div>
-  <label>الحفظ السابق قبل الالتحاق (أرقام الأجزاء)<input id="sPrior" placeholder="مثلاً: 30، 29"></label>
-  <label>الحلقة<select id="sHalaqa"></select></label>
+  <label><span>الحفظ السابق قبل الالتحاق (أرقام الأجزاء) <span class="opt">(اختياري)</span></span><input id="sPrior" placeholder="مثلاً: 30، 29"></label>
+  <label><span>الحلقة <span class="opt">(يمكن تحديدها لاحقاً)</span></span><select id="sHalaqa"></select></label>
   <div>
     <div style="font-weight:700;margin-bottom:6px">المعلمون والمشرف التربوي</div>
     <div class="tracks" id="sTracks"></div>
@@ -247,19 +248,19 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <fieldset id="gBox" style="border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px">
     <legend style="padding:0 6px;font-weight:700">ولي الأمر</legend>
     <div class="g2">
-      <label>الاسم<input id="sGName"></label>
+      <label><span>الاسم<b class="rq">*</b></span><input id="sGName"></label>
       <label>الصلة<select id="sGRel"><option>أب</option><option>أم</option><option>أخ</option><option>جد</option><option>آخر</option></select></label>
     </div>
-    <label>واتساب<input id="sGPhone" type="tel" dir="ltr" style="text-align:right" placeholder="+970..."></label>
+    <label><span>واتساب<b class="rq">*</b></span><input id="sGPhone" type="tel" dir="ltr" style="text-align:right" placeholder="+970..."></label>
     <div class="small muted">إن كان لولي الأمر حساب سابق بنفس الرقم، يُضاف الابن إلى حسابه نفسه.</div>
   </fieldset>
   <div>
-    <div style="font-weight:700;margin-bottom:6px">صورة الطالب (اختيارية)</div>
+    <div style="font-weight:700;margin-bottom:6px">صورة الطالب <span class="opt">(اختيارية)</span></div>
     <div class="phbox"><div id="sPhPrev"></div><label class="btn ghost sm" style="flex-direction:row;cursor:pointer">اختيار صورة<input type="file" id="sPhoto" accept="image/*" hidden></label><button type="button" class="btn danger sm" id="sPhDel" hidden>حذف الصورة</button></div>
     <label class="row" style="flex-direction:row;font-weight:400;margin-top:8px"><input type="checkbox" id="sPhOk" style="width:22px;min-height:22px;flex:none"><span>وافق ولي الأمر على حفظ صورة ابنه داخل المنصة فقط.</span></label>
   </div>
-  <label>الملاحظات التربوية<textarea id="sNotesT" rows="2"></textarea></label>
-  <label>الملاحظات الإدارية<textarea id="sNotes" rows="2"></textarea></label>
+  <label><span>الملاحظات التربوية <span class="opt">(اختياري)</span></span><textarea id="sNotesT" rows="2"></textarea></label>
+  <label><span>الملاحظات الإدارية <span class="opt">(اختياري)</span></span><textarea id="sNotes" rows="2"></textarea></label>
   <div class="msg" id="sMsg"></div>
   <div class="row"><button class="btn pri" id="sSave" value="x" style="flex:1">حفظ</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
 </form></dialog>
@@ -362,12 +363,12 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db, auth } from "./js/firebase.js?v=20261209q";
-import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209q";
-import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209q";
-import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209q";
-import { computeStats } from "./js/stats.js?v=20261209q";
-import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209q";
+import { db, auth } from "./js/firebase.js?v=20261209r";
+import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209r";
+import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209r";
+import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209r";
+import { computeStats } from "./js/stats.js?v=20261209r";
+import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209r";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const S={users:[],students:[],halaqat:[],requests:[]};
