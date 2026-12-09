@@ -43,6 +43,8 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .cred{background:var(--gl);border-radius:12px;padding:14px;font-size:15px;line-height:2}
 .cred code{direction:ltr;unicode-bidi:isolate;font-family:inherit;font-weight:700;background:#fff;padding:1px 8px;border-radius:6px}
 .req{padding:16px;display:flex;flex-direction:column;gap:8px}
+.ro #impBtn{display:none!important}
+.imp{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}.imp th{background:var(--gl);color:var(--gd);text-align:start;padding:6px 8px;font-weight:700}.imp td{padding:6px 8px;border-bottom:1px solid #EEF1EF}.imp tr.bad td{background:#FBECEC}.imp tr.done td{background:#EAF6EF}
 .arcbox{margin-top:6px}.arcbox>summary{cursor:pointer;font-weight:700;padding:10px 4px;color:var(--soft)}.arcbox .req{margin-bottom:10px;opacity:.92}
 .ro [data-unarc],.ro [data-rdel],.ro [data-tse]{display:none!important}
 .jz{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.jz button{min-height:34px;border:1px solid #C9D0CC;background:#fff;border-radius:6px;font:inherit;font-size:13px;cursor:pointer}.jz button.on{background:var(--g);border-color:var(--g);color:#fff}
@@ -121,6 +123,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
     <div class="bar2">
       <input id="q" type="search" placeholder="ابحث باسم الطالب أو اسم المستخدم">
       <select id="fHalaqa"></select>
+      <button class="btn out sm" id="impBtn">استيراد من Excel</button>
       <button class="btn pri sm" id="addStudent">+ إضافة طالب</button>
     </div>
     <div class="card list" id="studentList"></div>
@@ -319,6 +322,21 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <div class="msg" id="evMsg"></div>
   <div class="row"><button class="btn pri" id="evSave" style="flex:1">حفظ الموعد</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
 </form></dialog>
+
+<!-- نافذة الاستيراد -->
+<dialog id="dImp" style="width:min(900px,96vw)"><div class="dlg">
+  <div class="row" style="justify-content:space-between"><h3>استيراد الطلاب من Excel</h3><button class="btn ghost sm" id="impClose">إغلاق</button></div>
+  <ol class="small" style="margin:0;padding-inline-start:20px;line-height:2">
+    <li>نزّل القالب، واكتب صفاً لكل طالب. الأعمدة المطلوبة: اسم الطالب، اسم ولي الأمر، واتساب ولي الأمر.</li>
+    <li>اكتب اسم الحلقة كما هو في المنصة، والمستوى رقماً من 1 إلى 7.</li>
+    <li>ارفع الملف، وراجع المعاينة، ثم اضغط «استيراد».</li>
+  </ol>
+  <div class="row"><button class="btn ghost sm" id="impTpl">تنزيل القالب</button><label class="btn pri sm" style="flex-direction:row;cursor:pointer">اختيار ملف Excel<input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden></label></div>
+  <div id="impPrev"></div>
+  <div class="msg" id="impMsg"></div>
+  <div id="impProg" hidden><div class="bar0" style="height:10px"><i id="impBar" style="width:0"></i></div><div class="small muted" id="impTxt" style="margin-top:4px"></div></div>
+  <div class="row"><button class="btn pri" id="impRun" hidden>استيراد</button><button class="btn out" id="impOut" hidden>تنزيل بيانات الدخول (Excel)</button></div>
+</div></dialog>
 
 <!-- نافذة بيانات الدخول -->
 <dialog id="dCred"><div class="dlg">
@@ -1028,6 +1046,108 @@ $('xlsx').onclick=async()=>{
   for(const [n,d] of [['الطلاب',sh1],['المستويات',sh2],['المعلمون',sh3]]){ const ws=XLSX.utils.aoa_to_sheet(d); ws['!cols']=d[0].map((_,i)=>({wch:i===0?24:14})); ws['!views']=[{RTL:true}]; XLSX.utils.book_append_sheet(wb,ws,n); }
   wb.Workbook={Views:[{RTL:true}]};
   XLSX.writeFile(wb,`تقرير-المسلم-الصغير-${stamp()}.xlsx`); toast('نُزّل تقرير Excel');
+};
+
+
+// ===== استيراد الطلاب من Excel =====
+const IMP_COLS=['اسم الطالب','تاريخ الميلاد','البلد','المستوى','الحلقة','اسم ولي الأمر','صلة ولي الأمر','واتساب ولي الأمر','الحفظ السابق','تاريخ الالتحاق','ملاحظات'];
+let impRows=[], impOut=[];
+$('impBtn').onclick=()=>{ impRows=[]; impOut=[]; $('impPrev').innerHTML=''; $('impMsg').className='msg'; $('impRun').hidden=true; $('impOut').hidden=true; $('impProg').hidden=true; $('impFile').value=''; $('dImp').showModal(); };
+$('impClose').onclick=()=>$('dImp').close();
+$('impTpl').onclick=async()=>{
+  try{ await loadXLSX(); }catch(e){ return toast('تعذّر تحميل أداة Excel، تحقق من الإنترنت',true); }
+  const ex=S.halaqat[0]?.name||'حلقة أبي بكر';
+  const ws=XLSX.utils.aoa_to_sheet([IMP_COLS,['محمد أحمد علي','2014-03-01','فلسطين',1,ex,'أحمد علي','أب','+970599000000','30، 29','',''],['(احذف هذا الصف المثال)']]);
+  ws['!cols']=IMP_COLS.map((_,i)=>({wch:i===0||i===5?22:14})); ws['!views']=[{RTL:true}];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'الطلاب'); wb.Workbook={Views:[{RTL:true}]};
+  XLSX.writeFile(wb,'قالب-استيراد-الطلاب.xlsx');
+};
+const LV_WORDS={'الأول':1,'الاول':1,'الثاني':2,'الثالث':3,'الرابع':4,'الخامس':5,'السادس':6,'السابع':7};
+const cellDate=v=>{ if(v instanceof Date&&!isNaN(v)) return ymd(v); const t=String(v||'').trim(); if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(t)){const [y,m,d]=t.split('-');return `${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;} const m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''; };
+$('impFile').onchange=async()=>{
+  const f=$('impFile').files[0]; if(!f) return;
+  try{ await loadXLSX(); }catch(e){ return toast('تعذّر تحميل أداة Excel',true); }
+  const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
+  const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+  const get=(r,k)=>{ const key=Object.keys(r).find(x=>String(x).trim()===k); return key?r[key]:''; };
+  impRows=raw.map((r,i)=>{
+    const name=String(get(r,'اسم الطالب')).trim();
+    if(!name||name.startsWith('(')) return null;
+    const lvRaw=String(get(r,'المستوى')).trim(); const level=+lvRaw||LV_WORDS[lvRaw.replace(/^المستوى\s*/,'')]||1;
+    const hn=String(get(r,'الحلقة')).trim(); const h=hn?S.halaqat.find(x=>x.name.trim()===hn):null;
+    const phone=String(get(r,'واتساب ولي الأمر')).trim();
+    const errs=[];
+    if(name.length<3) errs.push('الاسم قصير');
+    if(level<1||level>7) errs.push('المستوى من 1 إلى 7');
+    if(hn&&!h) errs.push(`لا توجد حلقة «${hn}»`);
+    if(String(get(r,'اسم ولي الأمر')).trim().length<3) errs.push('اسم ولي الأمر ناقص');
+    if(cleanPhone(phone).length<9) errs.push('رقم الواتساب ناقص');
+    if(S.students.some(s=>s.name.trim()===name&&cleanPhone(s.guardianPhone)===cleanPhone(phone))) errs.push('مسجّل سابقاً');
+    return {row:i+2,name,birth:cellDate(get(r,'تاريخ الميلاد')),country:String(get(r,'البلد')).trim(),level,halaqa:h,hn,
+      gName:String(get(r,'اسم ولي الأمر')).trim(),gRel:String(get(r,'صلة ولي الأمر')).trim()||'أب',phone,
+      prior:String(get(r,'الحفظ السابق')).split(/[،,\s]+/).map(Number).filter(n=>n>=1&&n<=30),join:cellDate(get(r,'تاريخ الالتحاق'))||todayStr(),notes:String(get(r,'ملاحظات')).trim(),errs,done:false};
+  }).filter(Boolean);
+  drawImp();
+};
+function drawImp(){
+  const ok=impRows.filter(r=>!r.errs.length&&!r.done).length, bad=impRows.filter(r=>r.errs.length).length;
+  $('impPrev').innerHTML=impRows.length?`<div class="small" style="margin-bottom:6px"><b>${impRows.length}</b> صفاً · <b style="color:var(--gd)">${ok}</b> جاهز للاستيراد${bad?` · <b style="color:var(--bad)">${bad}</b> فيه خطأ (لن يُستورد)`:''}</div>
+    <div class="scroll" style="max-height:340px;overflow:auto"><table class="imp"><thead><tr><th>الصف</th><th>الطالب</th><th>المستوى</th><th>الحلقة</th><th>ولي الأمر</th><th>واتساب</th><th>الحالة</th></tr></thead><tbody>${impRows.map(r=>`<tr class="${r.errs.length?'bad':r.done?'done':''}"><td>${r.row}</td><td>${esc(r.name)}</td><td>${LEVELS[r.level-1]||'—'}</td><td>${esc(r.halaqa?.name||r.hn||'—')}</td><td>${esc(r.gName)}</td><td><bdi>${esc(r.phone)}</bdi></td><td>${r.errs.length?esc(r.errs.join('، ')):r.done?'✓ تم':'جاهز'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="msg err" style="display:block">لم أجد صفوفاً فيها «اسم الطالب». تأكد أنك استخدمت القالب.</div>';
+  $('impRun').hidden=!ok; $('impRun').textContent=`استيراد ${ok} طالباً`;
+}
+async function createStudentFull(r){
+  const h=r.halaqa, tt={}; if(h?.teacherId) TRACKS.forEach(t=>tt[t.k]=h.teacherId);
+  let g=S.users.find(u=>u.role==='guardian'&&cleanPhone(u.phone)===cleanPhone(r.phone)), gPass=null;
+  if(!g){
+    gPass=genPass(); const gr=await createUniqueLogin('wl',gPass);
+    g={id:gr.uid,role:'guardian',name:r.gName,username:gr.username,phone:r.phone,children:[]};
+    await setDoc(doc(db,'users',g.id),{role:'guardian',name:g.name,username:g.username,phone:g.phone,children:[],createdAt:serverTimestamp()});
+    await setDoc(doc(db,'secrets',g.id),{username:g.username,password:gPass});
+    S.users.push(g);
+  }
+  const sPass=genPass(); const sr=await createUniqueLogin('ms',sPass);
+  const data={name:r.name,birth:r.birth,country:r.country,level:r.level,memo:'non',halaqaId:h?.id||null,trackTeachers:tt,teacherIds:[...new Set(Object.values(tt))],
+    notes:r.notes,notesT:'',status:'active',joinDate:r.join,priorJuz:r.prior,uid:sr.uid,username:sr.username,guardianUid:g.id,guardianName:r.gName,relation:r.gRel,guardianPhone:r.phone,createdAt:serverTimestamp()};
+  const ref=await addDoc(collection(db,'students'),data);
+  await setDoc(doc(db,'users',sr.uid),{role:'student',name:r.name,username:sr.username,studentId:ref.id,createdAt:serverTimestamp()});
+  await setDoc(doc(db,'secrets',sr.uid),{username:sr.username,password:sPass});
+  await updateDoc(doc(db,'users',g.id),{children:arrayUnion(ref.id)});
+  S.students.push({id:ref.id,...data});
+  return {sUser:sr.username,sPass,gUser:g.username,gPass};
+}
+$('impRun').onclick=async()=>{
+  const todo=impRows.filter(r=>!r.errs.length&&!r.done); if(!todo.length) return;
+  if(!confirm(`إنشاء حسابات ${todo.length} طالباً وأولياء أمورهم؟`)) return;
+  $('impRun').disabled=true; $('impProg').hidden=false; $('impMsg').className='msg';
+  let n=0;
+  for(const r of todo){
+    $('impTxt').textContent=`جارٍ إنشاء ${n+1} من ${todo.length}: ${r.name}`;
+    try{
+      const c=await createStudentFull(r); r.done=true; n++;
+      impOut.push({...r,...c});
+    }catch(ex){
+      console.error(ex);
+      const lim=String(ex.code||'').includes('too-many');
+      $('impMsg').className='msg err';
+      $('impMsg').textContent=lim?`توقّف الاستيراد عند «${r.name}» لأن Firebase يحدّ عدد الحسابات الجديدة في الساعة. استُورد ${n} طالباً بنجاح. أعد المحاولة بعد ساعة بالضغط على «استيراد» مرة أخرى، وسيُكمل من حيث توقّف.`:`تعذّر إنشاء «${r.name}»: ${ex.message||'خطأ غير معروف'}. استُورد ${n} طالباً، ويمكنك المتابعة بالضغط على «استيراد» مرة أخرى.`;
+      break;
+    }
+    $('impBar').style.width=Math.round(n/todo.length*100)+'%';
+    drawImp();
+  }
+  $('impTxt').textContent=`اكتمل إنشاء ${n} من ${todo.length}.`;
+  $('impRun').disabled=false; drawImp(); $('impOut').hidden=!impOut.length;
+  await loadAll();
+  if(n) toast(`استُورد ${n} طالباً`);
+};
+$('impOut').onclick=async()=>{
+  await loadXLSX();
+  const rows=[['الطالب','اسم مستخدم الطالب','كلمة مرور الطالب','ولي الأمر','واتساب','اسم مستخدم ولي الأمر','كلمة مرور ولي الأمر','رسالة واتساب جاهزة'],
+    ...impOut.map(o=>{const msg=`بيانات الدخول إلى منصة المسلم الصغير\n${SITE}\n\nالطالب: ${o.name}\nاسم المستخدم: ${o.sUser}\nكلمة المرور: ${o.sPass}`+(o.gPass?`\n\nولي الأمر: ${o.gName}\nاسم المستخدم: ${o.gUser}\nكلمة المرور: ${o.gPass}`:`\n\n(أُضيف إلى حساب ولي الأمر: ${o.gUser})`);
+      return [o.name,o.sUser,o.sPass,o.gName,o.phone,o.gUser,o.gPass||'(حساب سابق)',waLink(o.phone,msg)];})];
+  const ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:22},{wch:14},{wch:12},{wch:20},{wch:16},{wch:14},{wch:14},{wch:40}]; ws['!views']=[{RTL:true}];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'بيانات الدخول'); wb.Workbook={Views:[{RTL:true}]};
+  XLSX.writeFile(wb,`بيانات-دخول-الطلاب-${stamp()}.xlsx`);
 };
 
 // التصدير
