@@ -1,6 +1,6 @@
 // حساب إحصائيات لوحة التحكم والتقارير (مشترك بين لوحة المشرف وصفحة التقرير)
-import { TRACKS, LEVELS, trackPct, overallPct, STATUS } from "./common.js?v=20261209p";
-import { cycleEnd, currentWeek, ymd, addDays, parseYmd } from "./curriculum.js?v=20261209p";
+import { TRACKS, LEVELS, trackPct, overallPct, STATUS } from "./common.js?v=20261209q";
+import { cycleEnd, currentWeek, ymd, addDays, parseYmd } from "./curriculum.js?v=20261209q";
 
 export function computeStats(S) {
   const today = ymd(new Date());

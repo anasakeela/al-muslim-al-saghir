@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209p">
+<link rel="stylesheet" href="css/style.css?v=20261209q">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -357,16 +357,17 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <h3 id="credTitle">تم إنشاء الحساب</h3>
   <div class="cred" id="credBody"></div>
   <div class="small muted">تجد هذه البيانات دائماً من زر «بيانات الدخول» بجانب الاسم.</div>
+  <div id="credFix" hidden class="msg" style="display:block;background:#FFF6E5;color:#7A5300"><b>كلمة المرور غير محفوظة لهذا الحساب.</b> يمكنك إنشاء بيانات دخول جديدة (اسم مستخدم وكلمة مرور)، ويبقى كل شيء مرتبطاً به: الطلاب والجلسات والرسائل.<div style="margin-top:8px"><button class="btn out sm" id="credNew">إنشاء بيانات دخول جديدة</button></div></div>
   <div class="row"><a class="btn pri" id="credWa" target="_blank" rel="noopener" style="flex:1">إرسال عبر واتساب</a><button class="btn ghost" id="credCopy">نسخ</button><button class="btn ghost" id="credClose">إغلاق</button></div>
 </div></dialog>
 
 <script type="module">
-import { db, auth } from "./js/firebase.js?v=20261209p";
-import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209p";
-import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209p";
-import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209p";
-import { computeStats } from "./js/stats.js?v=20261209p";
-import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209p";
+import { db, auth } from "./js/firebase.js?v=20261209q";
+import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209q";
+import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209q";
+import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209q";
+import { computeStats } from "./js/stats.js?v=20261209q";
+import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209q";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const S={users:[],students:[],halaqat:[],requests:[]};
@@ -1098,20 +1099,55 @@ $('halaqaList').onclick=async e=>{
 // استرجاع بيانات الدخول المحفوظة (لا يراها إلا المشرف)
 async function secretOf(uid){ try{ const d=await getDoc(doc(db,'secrets',uid)); return d.exists()?d.data():null; }catch(e){ return null; } }
 const passLine=(sec,user)=>`اسم المستخدم: ${user||sec?.username||'—'}\nكلمة المرور: ${sec?.password||'(غير محفوظة – أُنشئ الحساب قبل حفظ كلمات المرور)'}`;
+let credFix=null;
 async function showStudentCred(id){
   const s=S.students.find(x=>x.id===id); const g=S.users.find(u=>u.id===s.guardianUid);
-  const [ss,gs]=await Promise.all([secretOf(s.uid),g?secretOf(g.id):null]);
+  const [ss,gs]=await Promise.all([s.uid?secretOf(s.uid):null,g?secretOf(g.id):null]);
   showCred(s.guardianPhone,`بيانات الدخول إلى منصة المسلم الصغير\n${SITE}\n\nالطالب: ${s.name}\n${passLine(ss,s.username)}`+(g?`\n\nولي الأمر: ${g.name}\n${passLine(gs,g.username)}`:''),'بيانات الدخول');
+  const miss=[...(s.uid&&!ss?.password?[s.uid]:[]),...(g&&!gs?.password?[g.id]:[])];
+  if(miss.length){ credFix={miss,after:()=>showStudentCred(id)}; $('credFix').hidden=false; }
 }
 async function showTeacherCred(id){
   const t=S.users.find(u=>u.id===id); const sec=await secretOf(id);
   showCred(t.phone,`السلام عليكم ${t.name}\nبيانات دخولك ${t.role==='viewer'?'مشرفاً مطّلعاً':'معلماً'} في منصة المسلم الصغير\n${SITE}\n\n${passLine(sec,t.username)}`,'بيانات الدخول');
+  if(!sec?.password){ credFix={miss:[id],after:()=>showTeacherCred(id)}; $('credFix').hidden=false; }
 }
+// إنشاء حساب دخول جديد بدل حساب ضاعت كلمة مروره، ونقل كل ما يخصّه إليه
+const PREFIX={student:'ms',guardian:'wl',teacher:'mu',viewer:'mt'};
+function swapUid(v,o,n){ if(v===o) return n; if(Array.isArray(v)) return v.map(x=>swapUid(x,o,n)); if(v&&typeof v==='object'&&v.constructor===Object){ const r={}; for(const k in v) r[k===o?n:k]=swapUid(v[k],o,n); return r; } return v; }
+async function reissue(old){
+  const u=S.users.find(x=>x.id===old); if(!u) throw new Error('الحساب غير موجود');
+  const pass=genPass(); const r=await createUniqueLogin(PREFIX[u.role]||'wl',pass);
+  const {id,...data}=u; await setDoc(doc(db,'users',r.uid),{...data,username:r.username,reissuedFrom:old});
+  await setDoc(doc(db,'secrets',r.uid),{username:r.username,password:pass});
+  const has=o=>JSON.stringify(o).includes(old);
+  for(const col of ['students','halaqat','messages','quizResults','joins','photos','teacherLogs']){
+    const snap=await getDocs(collection(db,col)).catch(()=>({docs:[]}));
+    for(const d of snap.docs){ const v=d.data(); if(!has(v)&&!d.id.includes(old)) continue;
+      const nv=swapUid(v,old,r.uid);
+      if(d.id.includes(old)){ await setDoc(doc(db,col,d.id.replace(old,r.uid)),nv); await deleteDoc(doc(db,col,d.id)); }
+      else{ const upd={}; for(const k in v) if(has(v[k])) upd[k]=nv[k]; await updateDoc(doc(db,col,d.id),upd); } }
+  }
+  for(const f of ['teacherIds','guardianUid','studentUid','teacherId']){
+    const qy=f==='teacherIds'?query(collection(db,'sessions'),where(f,'array-contains',old)):query(collection(db,'sessions'),where(f,'==',old));
+    const snap=await getDocs(qy).catch(()=>({docs:[]}));
+    for(const d of snap.docs){ const v=d.data(),upd={}; for(const k in v) if(has(v[k])) upd[k]=swapUid(v[k],old,r.uid); if(Object.keys(upd).length) await updateDoc(doc(db,'sessions',d.id),upd); }
+  }
+  if(u.role==='student'&&u.studentId) await updateDoc(doc(db,'students',u.studentId),{username:r.username}).catch(()=>{});
+  await deleteDoc(doc(db,'users',old));
+}
+$('credNew').onclick=async()=>{
+  if(!credFix) return; if(!confirm('سيُنشأ اسم مستخدم وكلمة مرور جديدان، ويتوقف الدخول بالاسم القديم. متابعة؟')) return;
+  $('credNew').disabled=true; $('credNew').textContent='جارٍ الإنشاء…';
+  try{ for(const id of credFix.miss) await reissue(id); const f=credFix; $('dCred').close(); await loadAll(); await f.after(); toast('أُنشئت بيانات دخول جديدة'); }
+  catch(ex){ console.error(ex); toast('تعذّر الإنشاء: '+(ex.message||''),true); }
+  $('credNew').disabled=false; $('credNew').textContent='إنشاء بيانات دخول جديدة';
+};
 
 // بيانات الدخول بعد الإنشاء
 function showCred(phone,text,title){
-  credText=text; $('credTitle').textContent=title||'تم إنشاء الحساب';
-  $('credBody').innerHTML=esc(text).replace(/\n/g,'<br>').replace(/(ms|wl|mu)-\d{4}/g,'<code>$&</code>');
+  credText=text; credFix=null; $('credFix').hidden=true; $('credTitle').textContent=title||'تم إنشاء الحساب';
+  $('credBody').innerHTML=esc(text).replace(/\n/g,'<br>').replace(/(ms|wl|mu|mt)-\d{4}/g,'<code>$&</code>');
   $('credWa').href=waLink(phone,text);
   $('dCred').showModal();
 }
