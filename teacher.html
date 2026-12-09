@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209d">
+<link rel="stylesheet" href="css/style.css?v=20261209e">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -90,11 +90,11 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db } from "./js/firebase.js?v=20261209d";
-import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js?v=20261209d";
-import { loadCurriculum, currentWeek } from "./js/curriculum.js?v=20261209d";
-import { STATUS, trackPct, overallPct, passRulesOf, passCheck } from "./js/common.js?v=20261209d";
-import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js?v=20261209d";
+import { db } from "./js/firebase.js?v=20261209e";
+import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js?v=20261209e";
+import { loadCurriculum, currentWeek } from "./js/curriculum.js?v=20261209e";
+import { STATUS, trackPct, overallPct, passRulesOf, passCheck } from "./js/common.js?v=20261209e";
+import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js?v=20261209e";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 let ME=null, students=[], halaqat=[], photos={}, joins=[], cyByH={}, CURR=null, PASS=null, grades=null, filter='all', cur=null, curTrack=null, att='present';
@@ -105,11 +105,11 @@ let VIEW=null;
 guard(['teacher','viewer'],async(p)=>{
   ME=p;
   const tid=new URLSearchParams(location.search).get('tid');
-  if(tid&&isOverseer(p)){ const td=await getDoc(doc(db,'users',tid)).catch(()=>null); VIEW={uid:tid,name:td?.exists?.()?td.data().name:''}; document.body.classList.add('ro'); }
+  if(tid&&isOverseer(p)){ const td=await getDoc(doc(db,'users',tid)).catch(()=>null); VIEW={uid:tid,name:td?.exists?.()?td.data().name:''}; }
   if(p.role!=='supervisor') addPasswordButton(document.querySelector('.head .row'));
   if(p.role==='viewer'){ document.body.classList.add('ro'); $('toAdmin').textContent='لوحة الاطلاع'; }
   $('share').innerHTML=installBox()+shareBox('منصة «المسلم الصغير» لحفظ القرآن الكريم كاملاً في سبعة مستويات، مع متابعة المعلمين وأولياء الأمور:');
-  $('hello').textContent=VIEW?`صفحة المعلم: ${VIEW.name} · عرض فقط`:'مرحباً '+(p.name||'');
+  $('hello').textContent=VIEW?`صفحة المعلم: ${VIEW.name} · كما يراها هو`:'مرحباً '+(p.name||'');
   if(VIEW) document.title='صفحة '+VIEW.name+' – المسلم الصغير';
   if(isOverseer(p)) $('toAdmin').hidden=false;
   const ALL=isOverseer(p)&&!VIEW, U=VIEW?VIEW.uid:p.uid;
@@ -127,7 +127,7 @@ guard(['teacher','viewer'],async(p)=>{
   const st=document.createElement('style'); st.textContent=WEEK_CSS; document.head.appendChild(st);
   const C=await loadCurriculum(); CURR=C; const myH=halaqat.filter(h=>students.some(s=>s.halaqaId===h.id));
   const cards=await Promise.all(myH.map(async h=>{ const cy=await loadCycleFor(h.id).catch(()=>null); if(cy) cyByH[h.id]=cy; return cy?weekCardHTML(cy,C,'هذا الأسبوع · '+h.name):''; }));
-  $('weeks').innerHTML=cards.join('');
+  $('weeks').innerHTML=cards.join('')+(isOverseer(ME)?myH.filter(h=>!cyByH[h.id]).map(h=>`<div class="card small muted" style="padding:12px 16px">«هذا الأسبوع» في «${esc(h.name)}» يظهر بعد تحديد دورتها من تبويب التقويم.</div>`).join(''):'');
 });
 
 const myTracks=s=>VIEW?TRACKS.filter(t=>s.trackTeachers?.[t.k]===VIEW.uid):isOverseer(ME)?TRACKS:TRACKS.filter(t=>s.trackTeachers?.[t.k]===ME.uid);
@@ -136,11 +136,11 @@ const isLate=s=>{const d=daysSince(s.lastSession);return d===null||d>=7;};
 
 function render(){
   const myH=halaqat.filter(h=>students.some(s=>s.halaqaId===h.id));
-  $('meets').innerHTML=myH.filter(h=>h.meet).map(h=>{
+  $('meets').innerHTML=myH.map(h=>{
     const hs=students.filter(s=>s.halaqaId===h.id);
     const jt=id=>joins.filter(j=>j.studentId===id).map(j=>j.time).sort()[0];
     const n=hs.filter(s=>jt(s.id)).length;
-    return `<div class="card meet" style="flex-direction:column;align-items:stretch"><div class="row" style="justify-content:space-between"><div><b>جلسة اليوم · ${esc(h.name)}</b>${h.time?`<div class="small">${esc(h.time)}</div>`:''}</div><a class="btn pri sm" href="${esc(h.meet)}" target="_blank" rel="noopener">ادخل الجلسة على Meet</a></div>
+    return `<div class="card meet" style="flex-direction:column;align-items:stretch"><div class="row" style="justify-content:space-between"><div><b>جلسة اليوم · ${esc(h.name)}</b>${h.time?`<div class="small">${esc(h.time)}</div>`:''}</div>${h.meet?`<a class="btn pri sm" href="${esc(h.meet)}" target="_blank" rel="noopener">ادخل الجلسة على Meet</a>`:`<span class="small muted">لم يُضف رابط Meet لهذه الحلقة بعد${isOverseer(ME)?' (يُضاف من تبويب الحلقات)':''}</span>`}</div>
       <details><summary class="small" style="cursor:pointer">دخل ${n} من ${hs.length} اليوم</summary><div class="small" style="margin-top:6px;display:flex;flex-direction:column;gap:4px">${hs.map(s=>`<div class="row" style="justify-content:space-between"><span>${esc(s.name)}</span><span class="${jt(s.id)?'':'muted'}">${jt(s.id)?'دخل '+jt(s.id):'لم يدخل بعد'}</span></div>`).join('')}</div>
       <div class="muted" style="font-size:12px;margin-top:6px">وقت الدخول تسجّله المنصة عند ضغط الطالب زر الدخول من صفحته، وتأكيد الحضور يكون في تسجيل الجلسة.</div></details></div>`;}).join('');
   $('chips').innerHTML=[['all','الكل'],...myH.map(h=>[h.id,h.name]),['late','بلا رصد منذ أسبوع']].map(([k,n])=>`<button type="button" data-f="${esc(k)}" class="${filter===k?'on':''}">${esc(n)}</button>`).join('');
