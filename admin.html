@@ -774,13 +774,18 @@ function parseQuizText(txt){
   const refRe=/\s*[(（]\s*(?:ال)?(?:بيت|أبيات|الأبيات|موضع)[^)）]*[)）]/g;
   const take=t=>{ const m=t.match(refRe); if(m) refs.push(...m.map(x=>x.trim().replace(/^[(（]|[)）]$/g,''))); return t.replace(refRe,'').trim(); };
   const close=()=>{ if(cur&&cur.q){ cur.ref=[...new Set(refs)].join('، '); out.push(cur);} cur=null; refs=[]; };
-  for(let line of String(txt).split(/\r?\n/)){
-    line=line.trim(); if(!line) continue;
+  const norm=L=>({'ا':'أ','إ':'أ','آ':'أ','a':'أ','b':'ب','c':'ج','d':'د'}[L]||L);
+  for(let line of String(txt).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\u00a0]/g,' ').split(/\r?\n|\u2028/)){
+    line=line.replace(/^\s*[-*•·▪◦]+\s*/,'').replace(/\*\*/g,'').trim(); if(!line) continue;
     let m;
-    if((m=line.match(/^(?:الجواب|الإجابة)\s*[:：]?\s*\(?\s*([أابجد])/))){ if(cur){ const L=m[1]==='ا'?'أ':m[1]; cur.answer=Math.max(0,LETTERS.indexOf(L)); } continue; }
-    if((m=line.match(/^([أابجد])\s*[)\-.ـ:]\s*(.+)$/))&&cur){ const L=m[1]==='ا'?'أ':m[1]; const i=LETTERS.indexOf(L); if(i>=0) cur.options[i]=take(m[2]); continue; }
-    if((m=line.match(/^[\d٠-٩]+\s*[.\-)ـ:]\s*(.+)$/))){ close(); cur={q:take(m[1]),options:['','','',''],answer:0}; continue; }
-    if(cur&&!cur.options.some(Boolean)) cur.q+=' '+take(line);
+    // الجواب
+    if((m=line.match(/^(?:الجواب|الإجابة|الاجابة|الإجابة الصحيحة)\s*(?:الصحيحة)?\s*[:：\-]?\s*[(（]?\s*([أاإآبجدabcd])/i))){ if(cur){ const i=['أ','ب','ج','د'].indexOf(norm(m[1])); if(i>=0) cur.answer=i; } continue; }
+    // خيار: أ) أ- أ. (أ) أ:
+    if(cur&&(m=line.match(/^[(（]?\s*([أاإآبجد])\s*[)）\-.ـ:]\s*(.+)$/))){ const i=['أ','ب','ج','د'].indexOf(norm(m[1])); if(i>=0){ cur.options[i]=take(m[2]); continue; } }
+    // سؤال جديد: يبدأ برقم، أو أي سطر بعد سؤال اكتملت خياراته، أو أول سطر
+    const numbered=line.match(/^(?:السؤال\s*)?[\d٠-٩]+\s*[.\-)ـ:]\s*(.+)$/);
+    if(numbered||!cur||cur.options.some(Boolean)){ close(); cur={q:take(numbered?numbered[1]:line),options:['','','',''],answer:0}; continue; }
+    if(/[؟?]\s*$/.test(line)&&!/[؟?]\s*$/.test(cur.q)) cur.q=take(line); else cur.q+=' '+take(line);
   }
   close();
   return out.filter(x=>x.options.filter(Boolean).length>=2);
