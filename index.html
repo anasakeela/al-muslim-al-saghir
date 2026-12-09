@@ -43,9 +43,15 @@
 .quote{flex:0 0 min(320px,85%);scroll-snap-align:start;padding:20px;display:flex;flex-direction:column;gap:10px;position:relative}
 .quote::before{content:"”";position:absolute;top:-6px;inset-inline-start:14px;font-size:64px;color:var(--gold);line-height:1;font-family:serif}
 .quote p{margin:18px 0 0;line-height:1.9}.quote span{font-size:13px;color:var(--mute)}.quote b{font-size:14px;color:var(--gd)}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.duo>[hidden]{display:none}.duo:has(>[hidden]){grid-template-columns:1fr}
+.instc{padding:22px;display:flex;flex-direction:column;gap:10px}.instc h2{margin:0}.instc p{margin:0}
+.instc .how{background:var(--bg);border-radius:12px;padding:10px 14px;font-size:14px}.instc ol{margin:6px 0 0;padding-inline-start:20px;line-height:1.9}
+.instc [data-install]{align-self:flex-start}
+@media(max-width:760px){.duo{grid-template-columns:1fr}}
 .lands{background:var(--g);color:#fff;border-radius:18px;padding:26px 22px;text-align:center;position:relative;overflow:hidden}
 .lands::after{content:"";position:absolute;inset:auto -40px -60px auto;width:180px;height:180px;border-radius:50%;border:24px solid rgba(201,166,70,.18)}
-.minimap{max-width:340px;margin:-4px auto 4px;position:relative;z-index:1;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 45%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 45%,transparent 100%)}
+.minimap{max-width:340px;margin:-6px auto 2px;position:relative;z-index:1;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 45%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 45%,transparent 100%)}
 .minimap svg{width:100%;height:auto;display:block}
 .lands small{color:var(--gold);font-weight:700;font-size:14px}.lands h2{color:#fff;font-size:26px;margin:4px 0 6px}.lands p{margin:0 0 14px;opacity:.9;font-size:15px}
 .cchips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;position:relative;z-index:1}
@@ -103,11 +109,18 @@
   </section>
 
   <section class="sec pub" id="pQuotes"><h2>قالوا عنا</h2><div class="quotes" id="qList"></div></section>
-  <section class="sec pub" id="pStudents">
-    <div class="lands">
+  <section class="sec duo" id="pStudents">
+    <div class="card instc" id="instCard">
+      <h2>ثبّت المنصة على جوالك</h2>
+      <p class="muted">تصبح أيقونة على شاشتك وتفتح كتطبيق، دون متجر ولا تنزيل.</p>
+      <button class="btn pri" type="button" data-install hidden>تثبيت الآن</button>
+      <div class="how"><b>أندرويد (Chrome):</b><ol><li>اضغط قائمة المتصفح ⋮ في الأعلى.</li><li>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li><li>اضغط «تثبيت».</li></ol></div>
+      <div class="how"><b>آيفون (Safari):</b><ol><li>اضغط زر المشاركة ⬆️ أسفل الشاشة.</li><li>اختر «إضافة إلى الشاشة الرئيسية».</li><li>اضغط «إضافة».</li></ol></div>
+    </div>
+    <div class="lands" id="landsBox" hidden>
+      <div class="minimap" id="mapBox" hidden><svg id="map" viewBox="0 0 600 300" aria-hidden="true"></svg></div>
       <small>من بلادٍ شتّى</small>
       <h2>يجمعنا كتاب الله</h2>
-      <div class="minimap" id="mapBox" hidden><svg id="map" viewBox="0 0 600 300" aria-hidden="true"></svg></div>
       <p>يتعلّم معنا أبناؤنا من:</p>
       <div class="cchips" id="cList"></div>
     </div>
@@ -145,8 +158,9 @@ document.getElementById('levels').innerHTML=ord.map((o,i)=>`<div><b>المستو
 }
 </script>
 <script type="module">
-import { shareBox, installBox } from "./js/common.js";
-document.getElementById('share').innerHTML=installBox()+shareBox('منصة «المسلم الصغير» لحفظ القرآن الكريم كاملاً في سبعة مستويات، للناشئة من 8 إلى 18 سنة، مع متابعة المعلمين وأولياء الأمور:');
+import { shareBox } from "./js/common.js";
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone) document.getElementById('instCard').hidden=true;
+document.getElementById('share').innerHTML=shareBox('منصة «المسلم الصغير» لحفظ القرآن الكريم كاملاً في سبعة مستويات، للناشئة من 8 إلى 18 سنة، مع متابعة المعلمين وأولياء الأمور:');
 </script>
 <script type="module">
 import { db } from "./js/firebase.js";
@@ -160,7 +174,7 @@ const P=await getDoc(doc(db,'public','home')).then(d=>d.exists()?d.data():null).
 if(P){
   if(P.testimonials?.length){ $('qList').innerHTML=P.testimonials.map(q=>`<div class="card quote"><p>${esc(q.text)}</p><div><b>${esc(q.name)}</b>${q.role?`<br><span>${esc(q.role)}</span>`:''}</div></div>`).join(''); $('pQuotes').classList.add('on'); }
   const cs=P.countries||[];
-  if(cs.length){ $('cList').innerHTML=cs.map(c=>`<span>${esc(c.name)}</span>`).join(''); $('pStudents').classList.add('on'); drawMap(cs.map(c=>c.name)); }
+  if(cs.length){ $('cList').innerHTML=cs.map(c=>`<span>${esc(c.name)}</span>`).join(''); $('landsBox').hidden=false; drawMap(cs.map(c=>c.name)); }
 }
 async function drawMap(names){
   try{
