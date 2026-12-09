@@ -44,3 +44,6 @@ img.av,div.av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:non
 @media(max-width:600px){.head .wrap{flex-wrap:wrap;padding-top:8px;padding-bottom:8px;gap:6px}.head .row{width:100%}.head .row a,.head .row button,.head .hbtn,.head button{min-height:36px!important;padding:0 10px!important;font-size:13px!important}}
 
 .rq{color:#D32F2F;font-weight:700;margin-inline-start:3px}.opt{color:var(--mute);font-weight:400;font-size:.85em}
+/* الجداول العريضة تتمرر داخل بطاقتها بدل أن تمدّ الصفحة كلها على الجوال */
+.scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+html,body{overflow-x:clip}
