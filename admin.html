@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209o">
+<link rel="stylesheet" href="css/style.css?v=20261209p">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -361,12 +361,12 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db, auth } from "./js/firebase.js?v=20261209o";
-import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209o";
-import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209o";
-import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209o";
-import { computeStats } from "./js/stats.js?v=20261209o";
-import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209o";
+import { db, auth } from "./js/firebase.js?v=20261209p";
+import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209p";
+import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209p";
+import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209p";
+import { computeStats } from "./js/stats.js?v=20261209p";
+import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209p";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const S={users:[],students:[],halaqat:[],requests:[]};
@@ -376,10 +376,13 @@ $('out').onclick=logout;
 
 let RO=false;
 guard(['viewer'],async(p)=>{
-  RO=p.role==='viewer';
+  const vid=new URLSearchParams(location.search).get('viewer'); let VV=null;
+  if(vid&&p.role==='supervisor'){ const d=await getDoc(doc(db,'users',vid)).catch(()=>null); VV=d?.exists?.()?d.data():{name:''}; }
+  RO=p.role==='viewer'||!!VV;
   if(RO){ document.body.classList.add('ro'); document.querySelector('.head b').textContent='لوحة الاطلاع'; if(['#requests','#settings','#export'].includes(location.hash)) location.hash='#home'; }
-  $('me').textContent=p.name||'';
-  if(RO) addPasswordButton(document.querySelector('.head .row'));
+  $('me').textContent=VV?`صفحة المطّلع: ${VV.name} · كما يراها هو`:(p.name||'');
+  if(VV){ const a=document.createElement('a'); a.href='admin.html#teachers'; a.textContent='رجوع للوحة المشرف'; document.querySelector('.head .row').prepend(a); }
+  if(p.role==='viewer') addPasswordButton(document.querySelector('.head .row'));
   await loadAll();
   $('loading').remove();
   route();
@@ -1019,7 +1022,7 @@ $('pubSave').onclick=async()=>{
 function renderTeachers(){
   const st=S.students.filter(s=>s.status!=='archived');
   $('viewerList').innerHTML=viewers().length?viewers().map(v=>`<div class="item"><div><div class="t">${esc(v.name)}</div><div class="s"><bdi>${esc(v.username)}</bdi> · <bdi>${esc(v.phone)}</bdi></div></div>
-    <div class="row"><button class="btn ghost sm" data-tcr="${v.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${v.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا توجد حسابات اطلاع.</div>';
+    <div class="row"><a class="btn ghost sm" href="admin.html?viewer=${v.id}#home">صفحته</a><button class="btn ghost sm" data-tcr="${v.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${v.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا توجد حسابات اطلاع.</div>';
   $('teacherList').innerHTML=teachers().length?teachers().map(t=>`<div class="item">
     <div class="who">${avatar(t.name,photoOf(t.id))}<div><div class="t">${esc(t.name)}</div><div class="s"><bdi>${esc(t.username)}</bdi> · <bdi>${esc(t.phone)}</bdi> · ${st.filter(s=>(s.teacherIds||[]).includes(t.id)).length} طالباً</div><div class="s">${dutyToday(t.id)}${S.halaqat.filter(h=>h.teacherId===t.id).map(h=>` · ${esc(h.name)}: ${h.time?esc(h.time):'بلا مواعيد'}${h.meet?' · Meet ✓':' · بلا رابط Meet'}`).join('')}</div></div></div>
     <div class="row"><a class="btn ghost sm" href="teacher.html?tid=${t.id}">صفحته</a><button class="btn ghost sm" data-tph="${t.id}">الصورة</button><button class="btn ghost sm" data-tcr="${t.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${t.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا يوجد معلمون بعد.</div>';
