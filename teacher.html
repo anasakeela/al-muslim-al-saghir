@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209c">
+<link rel="stylesheet" href="css/style.css?v=20261209d">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -90,33 +90,38 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db } from "./js/firebase.js?v=20261209c";
-import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js?v=20261209c";
-import { loadCurriculum, currentWeek } from "./js/curriculum.js?v=20261209c";
-import { STATUS, trackPct, overallPct } from "./js/common.js?v=20261209c";
-import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js?v=20261209c";
+import { db } from "./js/firebase.js?v=20261209d";
+import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js?v=20261209d";
+import { loadCurriculum, currentWeek } from "./js/curriculum.js?v=20261209d";
+import { STATUS, trackPct, overallPct, passRulesOf, passCheck } from "./js/common.js?v=20261209d";
+import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js?v=20261209d";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-let ME=null, students=[], halaqat=[], photos={}, joins=[], cyByH={}, CURR=null, grades=null, filter='all', cur=null, curTrack=null, att='present';
+let ME=null, students=[], halaqat=[], photos={}, joins=[], cyByH={}, CURR=null, PASS=null, grades=null, filter='all', cur=null, curTrack=null, att='present';
 const drafts={};
 $('out').onclick=logout;
 
+let VIEW=null;
 guard(['teacher','viewer'],async(p)=>{
   ME=p;
+  const tid=new URLSearchParams(location.search).get('tid');
+  if(tid&&isOverseer(p)){ const td=await getDoc(doc(db,'users',tid)).catch(()=>null); VIEW={uid:tid,name:td?.exists?.()?td.data().name:''}; document.body.classList.add('ro'); }
   if(p.role!=='supervisor') addPasswordButton(document.querySelector('.head .row'));
   if(p.role==='viewer'){ document.body.classList.add('ro'); $('toAdmin').textContent='لوحة الاطلاع'; }
   $('share').innerHTML=installBox()+shareBox('منصة «المسلم الصغير» لحفظ القرآن الكريم كاملاً في سبعة مستويات، مع متابعة المعلمين وأولياء الأمور:');
-  $('hello').textContent='مرحباً '+(p.name||'');
+  $('hello').textContent=VIEW?`صفحة المعلم: ${VIEW.name} · عرض فقط`:'مرحباً '+(p.name||'');
+  if(VIEW) document.title='صفحة '+VIEW.name+' – المسلم الصغير';
   if(isOverseer(p)) $('toAdmin').hidden=false;
-  const sq=isOverseer(p)?collection(db,'students'):query(collection(db,'students'),where('teacherIds','array-contains',p.uid));
-  const pq=isOverseer(p)?collection(db,'photos'):query(collection(db,'photos'),where('teacherIds','array-contains',p.uid));
+  const ALL=isOverseer(p)&&!VIEW, U=VIEW?VIEW.uid:p.uid;
+  const sq=ALL?collection(db,'students'):query(collection(db,'students'),where('teacherIds','array-contains',U));
+  const pq=isOverseer(p)?collection(db,'photos'):query(collection(db,'photos'),where('teacherIds','array-contains',U));
   const [ss,hs,gs,ps]=await Promise.all([getDocs(sq),getDocs(collection(db,'halaqat')),getDoc(doc(db,'settings','main')).catch(()=>null),getDocs(pq).catch(()=>({docs:[]}))]);
   ps.docs.forEach(d=>photos[d.id]=d.data().data);
-  const jq=isOverseer(p)?query(collection(db,'joins'),where('date','==',todayStr())):query(collection(db,'joins'),where('date','==',todayStr()),where('teacherIds','array-contains',p.uid));
+  const jq=isOverseer(p)?query(collection(db,'joins'),where('date','==',todayStr())):query(collection(db,'joins'),where('date','==',todayStr()),where('teacherIds','array-contains',U));
   joins=(await getDocs(jq).catch(()=>({docs:[]}))).docs.map(d=>d.data());
   students=ss.docs.map(d=>({id:d.id,...d.data()})).filter(s=>s.status!=='archived').sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   halaqat=hs.docs.map(d=>({id:d.id,...d.data()}));
-  grades=gs?.exists?.()?gs.data().grades:null;
+  grades=gs?.exists?.()?gs.data().grades:null; PASS=passRulesOf(gs?.exists?.()?gs.data():null);
   $('loading').remove(); render();
   // هذا الأسبوع لكل حلقة من حلقاتي
   const st=document.createElement('style'); st.textContent=WEEK_CSS; document.head.appendChild(st);
@@ -125,7 +130,7 @@ guard(['teacher','viewer'],async(p)=>{
   $('weeks').innerHTML=cards.join('');
 });
 
-const myTracks=s=>isOverseer(ME)?TRACKS:TRACKS.filter(t=>s.trackTeachers?.[t.k]===ME.uid);
+const myTracks=s=>VIEW?TRACKS.filter(t=>s.trackTeachers?.[t.k]===VIEW.uid):isOverseer(ME)?TRACKS:TRACKS.filter(t=>s.trackTeachers?.[t.k]===ME.uid);
 const daysSince=ts=>ts?.seconds?Math.floor((Date.now()/1000-ts.seconds)/86400):null;
 const isLate=s=>{const d=daysSince(s.lastSession);return d===null||d>=7;};
 
@@ -252,7 +257,7 @@ function drawDone(){
       <div class="pbar"><em style="width:${pct}%"></em></div>${ctl}
       <div class="row">${d?`<span class="chip">أتمّ المتطلبات ✓</span><button class="btn ghost sm" data-undo="${t.k}">تراجع</button>`:`<button class="btn out sm" data-done="${t.k}">أتمّ متطلبات المسار</button>`}
       ${ps?`<span class="chip">اجتاز الاختبار ✓</span><button class="btn ghost sm" data-tundo="${t.k}">تراجع</button>`:`<button class="btn out sm" data-tpass="${t.k}">اجتاز اختبار المسار</button>`}</div></div>`;}).join('')
-    +'<div class="small muted">لا يُرفع الطالب لاعتماد المستوى إلا بعد إتمام متطلبات المسارات الأربعة واجتياز اختباراتها.</div>';
+    +`<div class="small muted">شروط اجتياز المستوى: ${esc(passCheck(cur,PASS).items.map(i=>i.label+(i.ok?' ✓':'')).join('، '))}. بعدها يُرفع الطالب للمشرف لاعتماده.</div>`;
 }
 async function saveStudent(upd,msg){ try{ await updateDoc(doc(db,'students',cur.id),upd); Object.assign(cur,upd); drawDone(); render(); toast(msg); }catch(ex){ toast('تعذّر الحفظ',true); } }
 $('fDone').onclick=async e=>{

@@ -1,5 +1,5 @@
 // أدوات مشتركة لكل صفحات المنصة
-import { app, auth, db, SUPERVISOR_EMAILS, toEmail } from "./firebase.js?v=20261209c";
+import { app, auth, db, SUPERVISOR_EMAILS, toEmail } from "./firebase.js?v=20261209d";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
@@ -219,3 +219,24 @@ document.addEventListener("click", async (e) => {
   installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; b.hidden = true;
   if (r.outcome === "accepted") toast("تم تثبيت المنصة");
 });
+
+// شروط اجتياز المستوى (يعدّلها المشرف من الإعدادات)
+// done = إتمام متطلبات المسار، test = اجتياز اختبار المسار
+export const DEFAULT_PASS = {
+  hifz: { done: true, test: false },    // تسميع أجزاء المستوى
+  matn: { done: true, test: true },     // حفظ المتن واختباره
+  sharh: { done: false, test: false },
+  tarbiya: { done: false, test: false }
+};
+export const passRulesOf = (settings) => ({ ...DEFAULT_PASS, ...(settings?.passRules || {}) });
+// ما المطلوب، وما الناقص للطالب
+export function passCheck(s, rules) {
+  const items = [];
+  TRACKS.forEach((t) => {
+    const r = rules[t.k] || {};
+    if (r.done) items.push({ k: t.k, kind: "done", label: t.k === "hifz" ? "تسميع أجزاء المستوى" : "إتمام " + t.n, ok: !!s.trackDone?.[t.k] });
+    if (r.test) items.push({ k: t.k, kind: "test", label: "اختبار " + (t.k === "matn" ? "المتن" : t.n), ok: !!s.testPassed?.[t.k] });
+  });
+  return { items, ok: items.length > 0 && items.every((i) => i.ok), doneAll: items.filter((i) => i.kind === "done").every((i) => i.ok), count: items.filter((i) => i.ok).length };
+}
+export const passText = (rules) => passCheck({ trackDone: {}, testPassed: {} }, rules).items.map((i) => i.label).join("، ");

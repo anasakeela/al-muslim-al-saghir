@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209c">
+<link rel="stylesheet" href="css/style.css?v=20261209d">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -50,7 +50,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .jz{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.jz button{min-height:34px;border:1px solid #C9D0CC;background:#fff;border-radius:6px;font:inherit;font-size:13px;cursor:pointer}.jz button.on{background:var(--g);border-color:var(--g);color:#fff}
 @media(max-width:480px){.jz{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .ro #addStudent,.ro #addTeacher,.ro #addViewer,.ro #addHalaqa,.ro #addMat,.ro #addQuiz,.ro [data-ed],.ro [data-del],.ro [data-cr],.ro [data-tcr],.ro [data-tdel],.ro [data-hed],.ro [data-hdel],.ro [data-med],.ro [data-mdel],.ro [data-qed],.ro [data-qdel],.ro [data-ap],.ro [data-back],.ro #apList label,.ro [data-tph],.ro [data-v=requests],.ro [data-v=settings],.ro [data-v=export],.ro [data-v=public]{display:none!important}
-.ro #currSave,.ro #currReset,.ro #addCycle,.ro [data-cyed],.ro [data-cydel],.ro [data-evadd],.ro [data-evdel]{display:none!important}
+.ro #savePass,.ro #currSave,.ro #currReset,.ro #addCycle,.ro [data-cyed],.ro [data-cydel],.ro [data-evadd],.ro [data-evdel]{display:none!important}
 .cy{padding:14px 16px;display:flex;flex-direction:column;gap:8px}.cy.on{border-color:var(--g);box-shadow:0 0 0 2px var(--gl)}
 .wk{width:100%;border-collapse:collapse;font-size:14px;min-width:720px}.wk th{font-size:12px;color:var(--mute);font-weight:500;text-align:start;padding:8px;border-bottom:1px solid var(--line)}.wk td{padding:8px;border-bottom:1px solid #EEF1EF;vertical-align:top}.wk tr.now td{background:#F3FAF6}.wk .btn{white-space:nowrap}.wk tr.m1 td{border-top:2px solid var(--gl)}
 .ev{display:inline-flex;align-items:center;gap:4px;font-size:12px;border-radius:99px;padding:2px 4px 2px 10px;margin:2px;background:#EEF1EF}.ev.test{background:#FBECEC;color:var(--bad)}.ev.tasmee{background:var(--gl);color:var(--gd)}.ev.assignment{background:#FBF1E3;color:#8A4A06}.ev.lesson{background:#E8F0FB;color:#1D4E89}.ev a{color:inherit;text-decoration:underline}.ev button{border:0;background:none;color:inherit;cursor:pointer;font-size:14px;min-height:24px;padding:0 4px}.ro #v-curr input{pointer-events:none;border-color:transparent;background:transparent}
@@ -167,7 +167,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 
   <!-- اعتماد المستويات -->
   <section class="view" id="v-approvals">
-    <p class="muted small" style="margin:0">يظهر هنا الطالب عندما يؤشّر معلموه على إتمام المسارات الأربعة في مستواه.</p>
+    <p class="muted small" style="margin:0">يظهر هنا الطالب عندما يُتمّ متطلبات الاجتياز المحددة في «الإعدادات»، ويُفعَّل زر الاعتماد بعد اجتياز الاختبار المطلوب.</p>
     <div id="apList" style="display:flex;flex-direction:column;gap:12px"></div>
   </section>
 
@@ -178,6 +178,12 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
       <p class="muted small" style="margin:0">التقدير يُحسب تلقائياً من الدرجة في تسجيل المعلمين. اكتب أقل درجة لكل تقدير.</p>
       <div id="gradeRows" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="row"><button class="btn ghost sm" id="addGrade">+ إضافة تقدير</button><button class="btn pri sm" id="saveGrades">حفظ جدول التقدير</button></div>
+    </div>
+    <div class="card" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0">شروط اجتياز المستوى</h2>
+      <p class="muted small" style="margin:0">حدّد ما يلزم الطالب ليُعتمد اجتيازه للمستوى. المسارات غير المؤشَّرة تبقى للمتابعة فقط ولا تمنع الاجتياز.</p>
+      <div class="scroll"><table class="rep" id="passTbl"></table></div>
+      <button class="btn pri sm" id="savePass" style="align-self:flex-start">حفظ شروط الاجتياز</button>
     </div>
   </section>
 
@@ -353,12 +359,12 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db, auth } from "./js/firebase.js?v=20261209c";
-import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209c";
-import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209c";
-import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr } from "./js/common.js?v=20261209c";
-import { computeStats } from "./js/stats.js?v=20261209c";
-import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209c";
+import { db, auth } from "./js/firebase.js?v=20261209d";
+import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209d";
+import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209d";
+import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS } from "./js/common.js?v=20261209d";
+import { computeStats } from "./js/stats.js?v=20261209d";
+import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209d";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const S={users:[],students:[],halaqat:[],requests:[]};
@@ -381,7 +387,7 @@ async function loadAll(){
   const names=['users','students','halaqat','requests','materials','quizzes','photos','resetRequests','cycles','events'];
   const cut=new Date(Date.now()-30*86400000); const cutS=`${cut.getFullYear()}-${String(cut.getMonth()+1).padStart(2,'0')}-${String(cut.getDate()).padStart(2,'0')}`;
   S.sessions=(await getDocs(query(collection(db,'sessions'),where('date','>=',cutS))).catch(()=>({docs:[]}))).docs.map(d=>d.data());
-  const gs=await getDoc(doc(db,'settings','main')).catch(()=>null); S.grades=gs?.exists?.()?gs.data().grades:null;
+  const gs=await getDoc(doc(db,'settings','main')).catch(()=>null); S.grades=gs?.exists?.()?gs.data().grades:null; S.pass=passRulesOf(gs?.exists?.()?gs.data():null);
   if(!CUR){ CUR=JSON.parse(JSON.stringify(await loadCurriculum(true))); }
   if(!PUB){ const pb=await getDoc(doc(db,'public','home')).catch(()=>null); PUB=pb?.exists?.()?pb.data():{}; }
   const snaps=await Promise.all(names.map(n=>getDocs(collection(db,n)).catch(()=>({docs:[]}))));
@@ -406,7 +412,7 @@ function route(){
 }
 addEventListener('hashchange',route);
 
-function renderAll(){renderCal();renderCurr();renderPublic();renderContent();renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
+function renderAll(){renderPass();renderCal();renderCurr();renderPublic();renderContent();renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
 
 function renderReports(st){
   const ses=S.sessions||[];
@@ -876,15 +882,15 @@ function suggestText(juz){
 }
 
 // اعتماد إكمال المستوى
-const ready=()=>S.students.filter(s=>s.status!=='archived'&&TRACKS.every(t=>s.trackDone?.[t.k]));
-const allTests=s=>TRACKS.every(t=>s.testPassed?.[t.k]);
+const ready=()=>S.students.filter(s=>s.status!=='archived'&&s.status!=='paused'&&passCheck(s,S.pass).doneAll&&passCheck(s,S.pass).items.length);
+const allTests=s=>passCheck(s,S.pass).ok;
 function renderApprovals(){
   const r=ready(); const n=r.filter(allTests).length; $('apCount').hidden=!n; $('apCount').textContent=n;
   $('apList').innerHTML=r.length?r.map(s=>`<div class="card req">
     <div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><span class="chip">المستوى ${LEVELS[(s.level||1)-1]}</span></div>
-    <div class="small" style="display:flex;flex-direction:column;gap:4px">${TRACKS.map(t=>`<div>${t.n} (${esc(tName(s.trackTeachers?.[t.k]))}): المتطلبات ✓ · ${trackPct(s,t.k)}٪ · ${s.testPassed?.[t.k]?'<b style="color:var(--gd)">اجتاز الاختبار ✓</b>':'<b style="color:var(--bad)">لم يجتز الاختبار بعد</b>'}</div>`).join('')}</div>
+    <div class="small" style="display:flex;flex-direction:column;gap:4px">${passCheck(s,S.pass).items.map(i=>`<div>${esc(i.label)} (${esc(tName(s.trackTeachers?.[i.k]))}): ${i.ok?'<b style="color:var(--gd)">✓</b>':'<b style="color:var(--bad)">لم يكتمل بعد</b>'}</div>`).join('')}</div>
     <label>ملاحظة المشرف<textarea rows="2" data-note="${s.id}" placeholder="تظهر في ملف الطالب"></textarea></label>
-    <div class="row"><button class="btn pri sm" data-ap="${s.id}" ${allTests(s)?'':'disabled title="يلزم اجتياز اختبارات المسارات الأربعة"'}>${(s.level||1)>=7?'اعتماد الاجتياز والختم':'اعتماد الاجتياز ونقله للمستوى التالي'}</button><button class="btn ghost sm" data-back="${s.id}">إعادة للاستكمال</button><button class="btn danger sm" data-fail="${s.id}">غير مجتاز – يعيد المستوى</button></div>
+    <div class="row"><button class="btn pri sm" data-ap="${s.id}" ${allTests(s)?'':'disabled title="يلزم اكتمال شروط الاجتياز"'}>${(s.level||1)>=7?'اعتماد الاجتياز والختم':'اعتماد الاجتياز ونقله للمستوى التالي'}</button><button class="btn ghost sm" data-back="${s.id}">إعادة للاستكمال</button><button class="btn danger sm" data-fail="${s.id}">غير مجتاز – يعيد المستوى</button></div>
   </div>`).join(''):'<div class="card empty">لا توجد طلبات اعتماد الآن.</div>';
 }
 $('apList').onclick=async e=>{
@@ -893,13 +899,28 @@ $('apList').onclick=async e=>{
   if(b){ await updateDoc(doc(db,'students',s.id),{trackDone:{}}); s.trackDone={}; renderAll(); return toast('أُعيد للاستكمال'); }
   if(f){ const note=document.querySelector(`[data-note="${s.id}"]`).value.trim(); if(!confirm(`تسجيل «${s.name}» غير مجتاز للمستوى ${LEVELS[(s.level||1)-1]}؟ سيعيد المستوى من جديد.`)) return;
     await updateDoc(doc(db,'students',s.id),{status:'failed',trackDone:{},testPassed:{},progress:{},history:arrayUnion({level:s.level||1,result:'fail',approvedAt:new Date().toISOString(),note})}); await loadAll(); return toast('سُجّل غير مجتاز'); }
-  if(!allTests(s)) return toast('يلزم اجتياز اختبارات المسارات الأربعة',true);
+  if(!allTests(s)) return toast('يلزم اكتمال شروط الاجتياز',true);
   const lv=s.level||1, note=document.querySelector(`[data-note="${s.id}"]`).value.trim();
   if(!confirm(`اعتماد إكمال «${s.name}» للمستوى ${LEVELS[lv-1]}؟`)) return;
   const entry={level:lv,result:'pass',approvedAt:new Date().toISOString(),note};
   const reset={trackDone:{},testPassed:{},progress:{},history:arrayUnion(entry)};
   const upd=lv>=7?{...reset,status:'passed',khatm:true}:{...reset,level:lv+1,status:'active'};
   await updateDoc(doc(db,'students',s.id),upd); await loadAll(); toast(lv>=7?'اعتُمد الختم، بارك الله فيه':'نُقل للمستوى '+LEVELS[lv]);
+};
+
+
+// شروط الاجتياز
+function renderPass(){
+  if(!S.pass) return;
+  $('passTbl').innerHTML=`<thead><tr><th>المسار</th><th>إتمام المتطلبات</th><th>اجتياز الاختبار</th></tr></thead><tbody>${TRACKS.map(t=>`<tr><td><b>${t.n}</b>${t.k==='hifz'?'<div class="small muted">إتمام = تسميع الأجزاء الأربعة</div>':''}</td>
+    <td><input type="checkbox" data-pr="${t.k}" data-pk="done" ${S.pass[t.k]?.done?'checked':''} style="width:22px;min-height:22px"></td>
+    <td><input type="checkbox" data-pr="${t.k}" data-pk="test" ${S.pass[t.k]?.test?'checked':''} style="width:22px;min-height:22px"></td></tr>`).join('')}</tbody>`;
+}
+$('savePass').onclick=async()=>{
+  const pr={}; TRACKS.forEach(t=>pr[t.k]={done:false,test:false});
+  document.querySelectorAll('#passTbl [data-pr]').forEach(i=>pr[i.dataset.pr][i.dataset.pk]=i.checked);
+  if(!Object.values(pr).some(x=>x.done||x.test)) return toast('اختر شرطاً واحداً على الأقل',true);
+  await setDoc(doc(db,'settings','main'),{passRules:pr},{merge:true}); S.pass=pr; renderAll(); toast('حُفظت شروط الاجتياز');
 };
 
 // جدول التقدير
@@ -985,7 +1006,7 @@ function renderTeachers(){
     <div class="row"><button class="btn ghost sm" data-tcr="${v.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${v.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا توجد حسابات اطلاع.</div>';
   $('teacherList').innerHTML=teachers().length?teachers().map(t=>`<div class="item">
     <div class="who">${avatar(t.name,photoOf(t.id))}<div><div class="t">${esc(t.name)}</div><div class="s"><bdi>${esc(t.username)}</bdi> · <bdi>${esc(t.phone)}</bdi> · ${st.filter(s=>(s.teacherIds||[]).includes(t.id)).length} طالباً</div></div></div>
-    <div class="row"><button class="btn ghost sm" data-tph="${t.id}">الصورة</button><button class="btn ghost sm" data-tcr="${t.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${t.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا يوجد معلمون بعد.</div>';
+    <div class="row"><a class="btn ghost sm" href="teacher.html?tid=${t.id}">صفحته</a><button class="btn ghost sm" data-tph="${t.id}">الصورة</button><button class="btn ghost sm" data-tcr="${t.id}">بيانات الدخول</button><button class="btn danger sm" data-tdel="${t.id}">إيقاف</button></div></div>`).join(''):'<div class="empty">لا يوجد معلمون بعد.</div>';
 }
 let tMode='teacher';
 function openT(mode){tMode=mode;$('tTitle').textContent=mode==='viewer'?'إضافة حساب اطلاع':'إضافة معلم';$('tNameLbl').textContent=mode==='viewer'?'اسم المشرف المطّلع':'اسم المعلم';$('tName').value='';$('tPhone').value='';$('tMsg').className='msg';$('tSave').disabled=false;$('tSave').textContent='إنشاء الحساب';$('dTeacher').showModal();}

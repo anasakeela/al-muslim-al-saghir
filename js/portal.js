@@ -1,7 +1,7 @@
 // لوحة الطالب وولي الأمر (مشتركة)
-import { db } from "./firebase.js?v=20261209c";
-import { esc, $, toast, TRACKS, LEVELS, LEVEL_JUZ, ATTEND, fmtDate, trackPct, STATUS } from "./common.js?v=20261209c";
-import { collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { db } from "./firebase.js?v=20261209d";
+import { esc, $, toast, TRACKS, LEVELS, LEVEL_JUZ, ATTEND, fmtDate, trackPct, STATUS, passRulesOf, passCheck } from "./common.js?v=20261209d";
+import { collection, query, where, getDocs, addDoc, serverTimestamp, getDoc as _gdoc, doc as _doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const trackName = (k) => TRACKS.find((t) => t.k === k)?.n || k;
 const byDate = (a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
@@ -10,6 +10,7 @@ export async function loadStudentData(st, me) {
   const key = me.role === "student" ? "studentUid" : me.role === "guardian" ? "guardianUid" : null;
   const qs = (c, extra = []) => key ? query(collection(db, c), where("studentId", "==", st.id), where(key, "==", me.uid), ...extra) : query(collection(db, c), where("studentId", "==", st.id), ...extra);
   const msgQ = (me.role === "supervisor" || me.role === "viewer") ? query(collection(db, "messages"), where("studentId", "==", st.id)) : query(collection(db, "messages"), where("studentId", "==", st.id), where("participants", "array-contains", me.uid));
+  const stg = await _gdoc(_doc(db, "settings", "main")).then((x) => (x.exists() ? x.data() : null)).catch(() => null);
   const [ss, rs, ms, mats, qz] = await Promise.all([
     getDocs(qs("sessions")).catch(() => ({ docs: [] })),
     getDocs(qs("quizResults")).catch(() => ({ docs: [] })),
@@ -19,6 +20,7 @@ export async function loadStudentData(st, me) {
   ]);
   const map = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
   return {
+    settings: stg,
     sessions: map(ss).sort(byDate),
     results: map(rs).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)),
     messages: map(ms).sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0)),
@@ -30,7 +32,7 @@ export async function loadStudentData(st, me) {
 // ملخص المستوى والمسارات
 export function summaryHTML(st, d) {
   const lv = st.level || 1;
-  const done = TRACKS.filter((t) => st.trackDone?.[t.k] && st.testPassed?.[t.k]).length;
+  const pc = passCheck(st, passRulesOf(d.settings)), done = pc.count, tot = pc.items.length || 1;
   const held = d.sessions.filter((s) => s.attendance !== "absent").length;
   const att = d.sessions.length ? Math.round((held / d.sessions.length) * 100) : null;
   const avgOf = (k) => {
@@ -42,7 +44,7 @@ export function summaryHTML(st, d) {
   <div class="card hero2">
     <div><small>${khatm ? "أتمّ المستويات السبعة" : "المستوى الحالي"}</small><b>${khatm ? "خاتم للقرآن الكريم ✦" : "المستوى " + LEVELS[lv - 1]}</b>
     ${khatm ? "" : `<span>الأجزاء ${LEVEL_JUZ[lv - 1]} · ${st.memo === "hafiz" ? "حافظ / مثبِّت" : "يحفظ جديداً"}</span>`}</div>
-    <div class="ring" style="--p:${done * 25}"><span>${done}/4</span><small>مسارات مكتملة</small></div>
+    <div class="ring" style="--p:${Math.round((done / tot) * 100)}"><span>${done}/${tot}</span><small>شروط الاجتياز</small></div>
   </div>
   <div class="stats3">
     <div class="card"><b>${d.sessions.length}</b><span>جلسة مسجلة</span></div>
@@ -52,10 +54,12 @@ export function summaryHTML(st, d) {
   ${(st.history || []).filter((h) => h.result !== "fail").length ? `<h2>الشهادات</h2><div class="card list">${st.history.filter((h) => h.result !== "fail").map((h) => `<div class="item"><div><div class="t">${+h.level >= 7 ? "شهادة ختم القرآن الكريم" : "شهادة إتمام المستوى " + LEVELS[h.level - 1]}</div><div class="s">${esc(fmtDate(h.approvedAt))}</div></div><a class="btn pri sm" href="certificate.html?sid=${st.id}&lv=${h.level}">عرض وطباعة</a></div>`).join("")}</div>` : ""}
   ${st.status && st.status !== "active" && STATUS[st.status] ? `<div class="card" style="padding:12px 16px"><b>حالة الطالب:</b> ${STATUS[st.status]}</div>` : ""}
   <div class="card" style="padding:12px 16px;font-size:14px;line-height:2"><b>الحفظ السابق:</b> ${(st.priorJuz || []).length ? "الأجزاء " + esc(st.priorJuz.join("، ")) : "—"}<br><b>الحفظ الجديد في هذا المستوى:</b> ${(st.progress?.hifzJuz || []).length ? "الأجزاء " + esc(st.progress.hifzJuz.join("، ")) : "لم يكتمل جزء بعد"}</div>
+  <h2>شروط اجتياز المستوى</h2>
+  <div class="card list">${pc.items.map((i) => `<div class="item"><span class="t">${esc(i.label)}</span>${i.ok ? '<span class="chip">تم ✓</span>' : '<span class="chip gray">لم يكتمل بعد</span>'}</div>`).join("")}</div>
   <h2>المسارات</h2>
   <div class="card list">${TRACKS.map((t) => {
     const a = avgOf(t.k), pct = trackPct(st, t.k);
-    return `<div class="item" style="flex-direction:column;align-items:stretch;gap:6px"><div class="row" style="justify-content:space-between"><div class="t">${t.n}</div><div class="row">${st.trackDone?.[t.k] ? '<span class="chip">المتطلبات ✓</span>' : ""}${st.testPassed?.[t.k] ? '<span class="chip">الاختبار ✓</span>' : '<span class="chip gray">الاختبار لم يُجتز بعد</span>'}</div></div>
+    return `<div class="item" style="flex-direction:column;align-items:stretch;gap:6px"><div class="row" style="justify-content:space-between"><div class="t">${t.n}</div><div class="row">${st.trackDone?.[t.k] ? '<span class="chip">المتطلبات ✓</span>' : ""}${st.testPassed?.[t.k] ? '<span class="chip">الاختبار ✓</span>' : passRulesOf(d.settings)[t.k]?.test ? '<span class="chip gray">الاختبار لم يُجتز بعد</span>' : ""}</div></div>
       <div class="row" style="flex-wrap:nowrap"><div class="pbar" style="flex:1;max-width:none;margin:0"><em style="width:${pct}%"></em></div><b style="font-size:14px">${pct}٪</b></div>
       <div class="s">${a === null ? "لا تسجيلات بعد" : "متوسط آخر الدرجات: " + a}</div></div>`;
   }).join("")}</div>`
@@ -72,7 +76,7 @@ export function levelsHTML(st, C) {
       ${state === "cur" ? `<div class="pbar"><em style="width:${dn * 25}%"></em></div><span>${dn} من 4 مسارات مكتملة</span>` : ""}
       ${state === "done" && h ? `<span>اعتُمد في ${esc(fmtDate(h.approvedAt))}</span>` : ""}</div>
       ${state === "done" && h ? `<a class="btn ghost sm" href="certificate.html?sid=${st.id}&lv=${i + 1}">الشهادة</a>` : state === "cur" ? '<span class="chip">الحالي</span>' : ""}</div>`;
-  }).join("")}</div>${C ? tarbiyaHTML(C, khatm ? 7 : lv) : ""}<div class="small muted">مدة كل مستوى 4 أشهر (16 أسبوعاً)، ولا يكتمل بمرور المدة، بل بإتمام مساراته الأربعة واجتياز اختباراتها واعتماد المشرف.</div>`;
+  }).join("")}</div>${C ? tarbiyaHTML(C, khatm ? 7 : lv) : ""}<div class="small muted">مدة كل مستوى 4 أشهر (16 أسبوعاً)، ولا يكتمل بمرور المدة، بل باجتياز شروطه واعتماد المشرف.</div>`;
 }
 
 function tarbiyaHTML(C, lv) {
@@ -184,7 +188,7 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92
 `;
 
 // بطاقة «هذا الأسبوع» من تقويم الدورة
-import { cycleWeeks, cycleEnd, currentWeek, fmtShort, ymd, EVENT_TYPES, ARTS } from "./curriculum.js?v=20261209c";
+import { cycleWeeks, cycleEnd, currentWeek, fmtShort, ymd, EVENT_TYPES, ARTS } from "./curriculum.js?v=20261209d";
 import { getDocs as _gd, query as _q, collection as _c, where as _w } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 export async function loadCycleFor(halaqaId, level) {
   if (!halaqaId) return null;
