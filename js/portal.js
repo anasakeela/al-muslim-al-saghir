@@ -42,7 +42,7 @@ export function summaryHTML(st, d) {
   <div class="card hero2">
     <div><small>${khatm ? "أتمّ المستويات السبعة" : "المستوى الحالي"}</small><b>${khatm ? "خاتم للقرآن الكريم ✦" : "المستوى " + LEVELS[lv - 1]}</b>
     ${khatm ? "" : `<span>الأجزاء ${LEVEL_JUZ[lv - 1]} · ${st.memo === "hafiz" ? "حافظ / مثبِّت" : "يحفظ جديداً"}</span>`}</div>
-    <div class="ring" style="--p:${done * 20}"><span>${done}/5</span><small>مسارات مكتملة</small></div>
+    <div class="ring" style="--p:${done * 25}"><span>${done}/4</span><small>مسارات مكتملة</small></div>
   </div>
   <div class="stats3">
     <div class="card"><b>${d.sessions.length}</b><span>جلسة مسجلة</span></div>
@@ -57,17 +57,24 @@ export function summaryHTML(st, d) {
   }).join("")}</div>`;
 }
 
-export function levelsHTML(st) {
+export function levelsHTML(st, C) {
   const lv = st.level || 1, khatm = st.status === "khatm";
   return `<div class="card lvl">${LEVELS.map((n, i) => {
     const h = (st.history || []).find((x) => +x.level === i + 1);
     const state = h || (khatm && i === 6) ? "done" : i + 1 === lv ? "cur" : i + 1 < lv ? "done" : "next";
     const dn = TRACKS.filter((t) => st.trackDone?.[t.k]).length;
-    return `<div class="lv ${state}"><i>${state === "done" ? "✓" : i + 1}</i><div style="flex:1"><b>المستوى ${n}</b><span>الأجزاء ${LEVEL_JUZ[i]} · 3 أشهر</span>
-      ${state === "cur" ? `<div class="pbar"><em style="width:${dn * 20}%"></em></div><span>${dn} من 5 مسارات مكتملة</span>` : ""}
+    const L = C?.levels?.[i];
+    return `<div class="lv ${state}"><i>${state === "done" ? "✓" : i + 1}</i><div style="flex:1"><b>المستوى ${n}${L ? ": " + esc(L.title) : ""}</b><span>الأجزاء ${L ? esc(L.juz.join("، ")) : LEVEL_JUZ[i]} · 4 أشهر</span>${L ? `<span>المتن: ${esc(L.matn)} · الشرح: ${esc(L.field)}</span>` : ""}
+      ${state === "cur" ? `<div class="pbar"><em style="width:${dn * 25}%"></em></div><span>${dn} من 4 مسارات مكتملة</span>` : ""}
       ${state === "done" && h ? `<span>اعتُمد في ${esc(fmtDate(h.approvedAt))}</span>` : ""}</div>
       ${state === "done" && h ? `<a class="btn ghost sm" href="certificate.html?sid=${st.id}&lv=${i + 1}">الشهادة</a>` : state === "cur" ? '<span class="chip">الحالي</span>' : ""}</div>`;
-  }).join("")}</div><div class="small muted">مدة كل مستوى 3 أشهر، ولا يكتمل إلا بإتمام مساراته الخمسة واعتماد المشرف.</div>`;
+  }).join("")}</div>${C ? tarbiyaHTML(C, khatm ? 7 : lv) : ""}<div class="small muted">مدة كل مستوى 4 أشهر (16 أسبوعاً)، ولا يكتمل بمرور المدة، بل بإتمام مساراته الأربعة واجتياز اختباراتها واعتماد المشرف.</div>`;
+}
+
+function tarbiyaHTML(C, lv) {
+  const T = C.tarbiya.filter((t) => t.level === lv);
+  if (!T.length) return "";
+  return `<h2>الدروس التربوية في المستوى ${LEVELS[lv - 1]}</h2><div class="card scroll"><table class="tgv"><thead><tr><th>الشهر</th>${["الفقه والعبادات", "الأخلاق", "الآداب والسلوك", "السيرة"].map((a, i) => `<th>الأسبوع ${i + 1}<br><small>${a}</small></th>`).join("")}</tr></thead><tbody>${[1, 2, 3, 4].map((m) => `<tr><td>${m}</td>${[1, 2, 3, 4].map((w) => `<td>${esc(T.find((t) => t.month === m && t.week === w)?.title || "—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
 export function sessionsHTML(d) {
@@ -134,6 +141,7 @@ export function runQuiz(q, st, me, onDone) {
 }
 
 export const PORTAL_CSS = `
+.tgv{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}.tgv th{font-size:12px;color:var(--mute);font-weight:500;padding:8px;text-align:start;border-bottom:1px solid var(--line)}.tgv th small{font-weight:700;color:var(--gd)}.tgv td{padding:9px 8px;border-bottom:1px solid #EEF1EF}.tgv td:first-child{color:var(--mute);width:3em}.scroll{overflow-x:auto}
 .lvl{display:flex;flex-direction:column}.lv{display:flex;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid #EEF1EF}.lv:last-child{border:0}
 .lv i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:#EEF1EF;color:var(--mute);flex:none}
 .lv.done i{background:var(--g);color:#fff}.lv.cur{background:#F3FAF6}.lv.cur i{background:#C9A646;color:#fff}.lv.next{opacity:.6}

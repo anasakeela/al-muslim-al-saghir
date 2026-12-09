@@ -46,6 +46,9 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .jz{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.jz button{min-height:34px;border:1px solid #C9D0CC;background:#fff;border-radius:6px;font:inherit;font-size:13px;cursor:pointer}.jz button.on{background:var(--g);border-color:var(--g);color:#fff}
 @media(max-width:480px){.jz{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .ro #addStudent,.ro #addTeacher,.ro #addViewer,.ro #addHalaqa,.ro #addMat,.ro #addQuiz,.ro [data-ed],.ro [data-del],.ro [data-cr],.ro [data-tcr],.ro [data-tdel],.ro [data-hed],.ro [data-hdel],.ro [data-med],.ro [data-mdel],.ro [data-qed],.ro [data-qdel],.ro [data-ap],.ro [data-back],.ro #apList label,.ro [data-tph],.ro [data-v=requests],.ro [data-v=settings],.ro [data-v=export],.ro [data-v=public]{display:none!important}
+.ro #currSave,.ro #currReset{display:none!important}.ro #v-curr input{pointer-events:none;border-color:transparent;background:transparent}
+.cl{padding:16px;display:flex;flex-direction:column;gap:10px}.cl h3{margin:0;font-size:17px}
+.tg{width:100%;border-collapse:collapse;font-size:14px}.tg th{font-size:12px;color:var(--mute);font-weight:500;text-align:start;padding:6px}.tg td{padding:4px}.tg td:first-child{white-space:nowrap;color:var(--mute);font-size:13px;width:3em}.tg input{min-height:40px;font-size:14px;padding:0 8px}
 .pubt{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid #EEF1EF}.pubt:last-child{border:0}.pubt input[type=checkbox]{width:22px;min-height:22px;flex:none}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:320px;overflow:auto;padding:4px}
 .cgrid label{flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:6px 10px}.cgrid input{width:20px;min-height:20px;flex:none}
@@ -66,6 +69,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <a href="#students" data-v="students">الطلاب</a>
   <a href="#teachers" data-v="teachers">المعلمون</a>
   <a href="#halaqat" data-v="halaqat">الحلقات</a>
+  <a href="#curr" data-v="curr">المنهج</a>
   <a href="#content" data-v="content">المواد والاختبارات</a>
   <a href="#approvals" data-v="approvals">اعتماد المستويات<i id="apCount" hidden></i></a>
   <a href="#settings" data-v="settings">الإعدادات</a>
@@ -121,6 +125,14 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
     <div class="card list" id="halaqaList"></div>
   </section>
 
+  <!-- المنهج -->
+  <section class="view" id="v-curr">
+    <p class="muted small" style="margin:0">المنهج المعتمد لكل مستوى. يظهر ملخّصه في الصفحة العامة، وتفاصيله للطلاب والمعلمين. عدّل ثم اضغط «حفظ المنهج».</p>
+    <div class="chips" id="currTabs" style="display:flex;gap:6px;overflow-x:auto"></div>
+    <div id="currBody"></div>
+    <div class="row"><button class="btn pri" id="currSave">حفظ المنهج</button><button class="btn ghost sm" id="currReset">استعادة المنهج المعتمد الأصلي</button></div>
+  </section>
+
   <!-- المواد والاختبارات -->
   <section class="view" id="v-content">
     <div class="bar2"><select id="cLevel"></select><div class="row"><button class="btn pri sm" id="addMat">+ مادة دراسية</button><button class="btn pri sm" id="addQuiz">+ اختبار</button></div></div>
@@ -130,7 +142,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 
   <!-- اعتماد المستويات -->
   <section class="view" id="v-approvals">
-    <p class="muted small" style="margin:0">يظهر هنا الطالب عندما يؤشّر معلموه على إتمام المسارات الخمسة في مستواه.</p>
+    <p class="muted small" style="margin:0">يظهر هنا الطالب عندما يؤشّر معلموه على إتمام المسارات الأربعة في مستواه.</p>
     <div id="apList" style="display:flex;flex-direction:column;gap:12px"></div>
   </section>
 
@@ -268,6 +280,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 <script type="module">
 import { db, auth } from "./js/firebase.js";
 import { COUNTRIES, matchCountry } from "./js/countries.js";
+import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ } from "./js/curriculum.js";
 import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -292,6 +305,7 @@ async function loadAll(){
   const cut=new Date(Date.now()-30*86400000); const cutS=`${cut.getFullYear()}-${String(cut.getMonth()+1).padStart(2,'0')}-${String(cut.getDate()).padStart(2,'0')}`;
   S.sessions=(await getDocs(query(collection(db,'sessions'),where('date','>=',cutS))).catch(()=>({docs:[]}))).docs.map(d=>d.data());
   const gs=await getDoc(doc(db,'settings','main')).catch(()=>null); S.grades=gs?.exists?.()?gs.data().grades:null;
+  if(!CUR){ CUR=JSON.parse(JSON.stringify(await loadCurriculum(true))); }
   if(!PUB){ const pb=await getDoc(doc(db,'public','home')).catch(()=>null); PUB=pb?.exists?.()?pb.data():{}; }
   const snaps=await Promise.all(names.map(n=>getDocs(collection(db,n)).catch(()=>({docs:[]}))));
   names.forEach((n,i)=>S[n]=snaps[i].docs.map(d=>({id:d.id,...d.data()})));
@@ -315,7 +329,7 @@ function route(){
 }
 addEventListener('hashchange',route);
 
-function renderAll(){renderPublic();renderContent();renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
+function renderAll(){renderCurr();renderPublic();renderContent();renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
 
 function renderReports(st){
   const ses=S.sessions||[];
@@ -507,6 +521,42 @@ $('fStudent').addEventListener('submit',async e=>{
 
 
 
+
+// المنهج
+let CUR=null, curLv=1;
+function renderCurr(){
+  if(!CUR) return;
+  $('currTabs').innerHTML=LEVELS.map((l,i)=>`<button type="button" class="btn sm ${curLv===i+1?'pri':'ghost'}" data-cl="${i+1}">المستوى ${l}</button>`).join('');
+  const L=CUR.levels[curLv-1];
+  const T=CUR.tarbiya.filter(x=>x.level===curLv);
+  const cell=(m,w)=>{const x=T.find(t=>t.month===m&&t.week===w);return `<input data-tm="${m}" data-tw="${w}" value="${esc(x?.title||'')}">`;};
+  $('currBody').innerHTML=`<div class="card cl">
+    <h3>المستوى ${LEVELS[curLv-1]}</h3>
+    <label>عنوان المستوى<input id="cTitle" value="${esc(L.title)}"></label>
+    <div class="g2"><label>أجزاء الحفظ (افصل بفاصلة)<input id="cJuz" value="${esc(L.juz.join('، '))}"></label><label>المتن<input id="cMatn" value="${esc(L.matn)}"></label></div>
+    <label>مجال الشرح والتأصيل<input id="cField" value="${esc(L.field)}"></label>
+    <h3 style="margin-top:6px">الدروس التربوية (16 درساً)</h3>
+    <div class="scroll"><table class="tg"><thead><tr><th>الشهر</th>${ARTS.map((a,i)=>`<th>الأسبوع ${i+1}: ${a}</th>`).join('')}</tr></thead>
+    <tbody>${[1,2,3,4].map(m=>`<tr><td>${m}</td>${[1,2,3,4].map(w=>`<td>${cell(m,w)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  </div>`;
+}
+function readCurr(){
+  if(!$('cTitle')) return;
+  const L=CUR.levels[curLv-1];
+  L.title=$('cTitle').value.trim(); L.matn=$('cMatn').value.trim(); L.field=$('cField').value.trim();
+  const j=$('cJuz').value.split(/[،,\s]+/).map(Number).filter(n=>n>=1&&n<=30); if(j.length) L.juz=j;
+  document.querySelectorAll('#currBody [data-tm]').forEach(i=>{const m=+i.dataset.tm,w=+i.dataset.tw;let x=CUR.tarbiya.find(t=>t.level===curLv&&t.month===m&&t.week===w);
+    if(!x){x={level:curLv,month:m,week:w,art:ARTS[w-1],title:''};CUR.tarbiya.push(x);} x.title=i.value.trim();});
+}
+$('currTabs').onclick=e=>{const b=e.target.closest('[data-cl]');if(!b)return;readCurr();curLv=+b.dataset.cl;renderCurr();};
+$('currSave').onclick=async()=>{
+  readCurr(); $('currSave').disabled=true;
+  try{ await setDoc(doc(db,'curriculum','main'),{levels:CUR.levels,tarbiya:CUR.tarbiya.filter(t=>t.title),updatedAt:serverTimestamp()}); toast('حُفظ المنهج'); }
+  catch(e){ toast('تعذّر الحفظ: '+(e.message||''),true); }
+  $('currSave').disabled=false;
+};
+$('currReset').onclick=()=>{ if(!confirm('استعادة المنهج المعتمد الأصلي لكل المستويات؟ ستُلغى تعديلاتك غير المحفوظة، ولا يُحفظ شيء حتى تضغط «حفظ المنهج».')) return; CUR={levels:JSON.parse(JSON.stringify(DEFAULT_LEVELS)),tarbiya:JSON.parse(JSON.stringify(DEFAULT_TARBIYA))}; renderCurr(); };
+
 // المواد والاختبارات
 const lvOpts=LEVELS.map((l,i)=>`<option value="${i+1}">المستوى ${l}</option>`).join('');
 const trOpts=TRACKS.map(t=>`<option value="${t.k}">${t.n}</option>`).join('');
@@ -522,7 +572,7 @@ function renderContent(){
 }
 let editM=null, editQ=null, qDraft=[];
 function openMat(id){
-  editM=id; const m=id?S.materials.find(x=>x.id===id):{level:+$('cLevel').value,track:'tajweed'};
+  editM=id; const m=id?S.materials.find(x=>x.id===id):{level:+$('cLevel').value,track:'sharh'};
   $('mLevel').value=m.level; $('mTrack').value=m.track; $('mName').value=m.title||''; $('mOrder').value=m.order||''; $('mBody').value=m.body||''; $('mMsg').className='msg';
   $('dMat').showModal();
 }
@@ -547,7 +597,7 @@ $('qQs').onchange=e=>{const t=e.target;if(t.dataset.a!==undefined)qDraft[t.datas
 $('qQs').onclick=e=>{const x=e.target.closest('[data-qx]');if(x){qDraft.splice(+x.dataset.qx,1);drawQs();}};
 $('qAdd').onclick=()=>{qDraft.push({q:'',options:['','','',''],answer:0});drawQs();};
 function openQuiz(id){
-  editQ=id; const q=id?S.quizzes.find(x=>x.id===id):{level:+$('cLevel').value,track:'tajweed',questions:[]};
+  editQ=id; const q=id?S.quizzes.find(x=>x.id===id):{level:+$('cLevel').value,track:'sharh',questions:[]};
   $('qLevel').value=q.level; $('qTrack').value=q.track; $('qName').value=q.title||''; $('qMsg').className='msg';
   qDraft=(q.questions||[]).map(x=>({q:x.q,options:[...x.options,'','','',''].slice(0,4),answer:x.answer}));
   if(!qDraft.length) qDraft.push({q:'',options:['','','',''],answer:0});
@@ -595,16 +645,18 @@ $('resetBox').onclick=async e=>{
 
 
 // اقتراح المستوى والمجموعة من نتيجة اختبار التحديد
-const LV_JUZ=[[30,29,28],[27,26,25],[24,23,22,21,20],[19,18,17,16,15],[14,13,12,11,10],[9,8,7,6,5],[4,3,2,1]];
+const LV_JUZ=()=> (CUR?.levels||DEFAULT_LEVELS).map(l=>l.juz);
 function suggest(juz){
   const set=new Set(juz||[]);
-  let level=LV_JUZ.findIndex(r=>!r.every(j=>set.has(j)))+1; const all=level===0; if(all) level=7;
+  const ok=ADMISSION_JUZ.every(j=>set.has(j));
+  let level=LV_JUZ().findIndex(r=>!r.every(j=>set.has(j)))+1; const all=level===0; if(all) level=7;
   const st=S.students.filter(s=>s.status!=='archived');
   const free=S.halaqat.map(h=>({h,f:(h.capacity||10)-st.filter(s=>s.halaqaId===h.id).length})).filter(x=>x.f>0).sort((a,b)=>b.f-a.f);
-  return {level,memo:all?'hafiz':'non',halaqa:free[0]?.h||null,free:free[0]?.f||0};
+  return {ok,level,memo:all?'hafiz':'non',halaqa:free[0]?.h||null,free:free[0]?.f||0};
 }
 function suggestText(juz){
   const g=suggest(juz);
+  if(!g.ok) return `<b style="color:var(--bad)">لا يحقق شرط الالتحاق:</b> يلزم إتقان جزأي تبارك وعمّ (29 و30) في اختبار القبول.`;
   return `يقترح النظام: <b>المستوى ${LEVELS[g.level-1]}</b>${g.memo==='hafiz'?' · حافظ/مثبِّت':''} · ${g.halaqa?`مجموعة <b>${esc(g.halaqa.name)}</b> (${g.free} مقاعد متاحة)`:'لا توجد مجموعة بمقاعد متاحة'}. يمكنك تغييرها عند القبول.`;
 }
 

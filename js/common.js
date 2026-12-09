@@ -4,15 +4,15 @@ import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.
 import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
+// المسارات الأربعة المستقلة في كل مستوى
 export const TRACKS = [
-  { k: "hifz", n: "الحفظ" },
-  { k: "tajweed", n: "شرح التجويد" },
-  { k: "tarbiya", n: "الحلقة التربوية" },
-  { k: "tilawa", n: "تصحيح التلاوة" },
-  { k: "manzuma", n: "حفظ المنظومة" }
+  { k: "hifz", n: "حفظ القرآن" },
+  { k: "matn", n: "حفظ المتن" },
+  { k: "sharh", n: "شرح المتن والتأصيل" },
+  { k: "tarbiya", n: "المسار التربوي" }
 ];
 export const LEVELS = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع"];
-export const LEVEL_JUZ = ["30–28", "27–25", "24–20", "19–15", "14–10", "9–5", "4–1"];
+export const LEVEL_JUZ = ["28–25", "24–21", "20–17", "16–13", "12–9", "8–5", "4–1"];
 export const ROLE_NAMES = { supervisor: "المشرف العام", teacher: "معلم", guardian: "ولي أمر", student: "طالب" };
 
 // تنظيف النصوص قبل إدخالها في الصفحة
@@ -102,10 +102,9 @@ export const TRACK_PARTS = {
     { k: "near", t: "المراجعة القريبة", range: true, errors: true },
     { k: "far", t: "المراجعة البعيدة", range: true, errors: true }
   ],
-  tilawa: [{ k: "main", t: "التلاوة", range: true, errors: true }],
-  tajweed: [{ k: "main", t: "الدرس", topic: true }],
-  tarbiya: [{ k: "main", t: "الموضوع", topic: true }],
-  manzuma: [{ k: "main", t: "المقدار المحفوظ", range: true, errors: true, rangeHint: "من بيت / إلى بيت" }]
+  matn: [{ k: "main", t: "تسميع المتن", range: true, errors: true, rangeHint: "من بيت/حديث إلى بيت/حديث" }],
+  sharh: [{ k: "main", t: "درس الشرح", topic: true }],
+  tarbiya: [{ k: "main", t: "الدرس التربوي", topic: true }]
 };
 export const ATTEND = { present: "حاضر", late: "متأخر", excused: "بعذر", absent: "غائب" };
 export const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

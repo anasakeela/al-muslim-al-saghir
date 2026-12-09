@@ -228,7 +228,7 @@ async function openFile(id){
 function drawDone(){
   $('fDone').innerHTML=myTracks(cur).map(t=>{const d=cur.trackDone?.[t.k];
     return `<div class="done-row"><span>${t.n}</span>${d?`<span class="row"><span class="chip">أُتمّ ✓</span><button class="btn ghost sm" data-undo="${t.k}">تراجع</button></span>`:`<button class="btn out sm" data-done="${t.k}">أتمّ الطالب هذا المسار</button>`}</div>`;}).join('')
-    +'<div class="small muted">عند إتمام المسارات الخمسة يُرفع الطالب للمشرف لاعتماد إكمال المستوى.</div>';
+    +'<div class="small muted">عند إتمام المسارات الأربعة واجتياز اختباراتها يُرفع الطالب للمشرف لاعتماد إكمال المستوى.</div>';
 }
 $('fDone').onclick=async e=>{
   const d=e.target.closest('[data-done]'),u=e.target.closest('[data-undo]'); if(!d&&!u) return;

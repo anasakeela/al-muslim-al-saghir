@@ -46,11 +46,12 @@
 import { db } from "./js/firebase.js";
 import { guard, logout, esc, $, toast, isOverseer, addPasswordButton, installBox, todayStr } from "./js/common.js";
 import { PORTAL_CSS, loadStudentData, summaryHTML, levelsHTML, sessionsHTML, materialsHTML, quizzesHTML, messagesHTML, sendMessage, runQuiz } from "./js/portal.js";
+import { loadCurriculum } from "./js/curriculum.js";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 $('pcss').textContent=PORTAL_CSS;
 $('out').onclick=logout;
-let ME=null, kids=[], cur=null, data=null, view='sum';
+let ME=null, kids=[], cur=null, data=null, view='sum', CURR=null;
 
 guard(['guardian','student','viewer'],async(p)=>{
   ME=p; if(p.role==='viewer') document.body.classList.add('ro');
@@ -78,6 +79,7 @@ async function pick(id){
   document.querySelectorAll('#kids button').forEach(b=>b.classList.toggle('on',b.dataset.k===id));
   ['sum','lv','ses','mat','quiz','msg'].forEach(v=>$('v-'+v).innerHTML='<p class="muted">جارٍ التحميل…</p>');
   data=await loadStudentData(cur,ME);
+  CURR=CURR||await loadCurriculum();
   try{ const hd=cur.halaqaId?await getDoc(doc(db,'halaqat',cur.halaqaId)):null; data.halaqa=hd?.exists()?{id:hd.id,...hd.data()}:null; }catch(e){ data.halaqa=null; }
   try{ const ph=await getDoc(doc(db,'photos',cur.id)); data.photo=ph.exists()?ph.data().data:''; }catch(e){ data.photo=''; }
   draw();
@@ -86,7 +88,7 @@ function draw(){
   const meet=data.halaqa?.meet&&ME.role==='student'?`<div class="card" style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--gl)"><div><b>${esc(data.halaqa.name)}</b>${data.halaqa.time?`<div class="small">${esc(data.halaqa.time)}</div>`:''}</div><a class="btn pri sm" id="joinMeet" href="${esc(data.halaqa.meet)}" target="_blank" rel="noopener">ادخل الجلسة على Meet</a></div>`:'';
   $('v-sum').innerHTML=meet+(kids.length>1||ME.role!=='student'?`<h2 style="margin:0">${esc(cur.name)}</h2>`:'')+summaryHTML(cur,data);
   if(data.photo){ const h=document.querySelector('.hero2'); h.insertAdjacentHTML('afterbegin',`<img class="pic" src="${data.photo}" alt="">`); }
-  $('v-lv').innerHTML=levelsHTML(cur);
+  $('v-lv').innerHTML=levelsHTML(cur,CURR);
   $('v-ses').innerHTML=sessionsHTML(data);
   $('v-mat').innerHTML=materialsHTML(data);
   $('v-quiz').innerHTML=quizzesHTML(data,ME.role==='student');

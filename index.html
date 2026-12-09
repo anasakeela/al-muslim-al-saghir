@@ -49,6 +49,12 @@
 .instc .how{background:var(--bg);border-radius:12px;padding:10px 14px;font-size:14px}.instc ol{margin:6px 0 0;padding-inline-start:20px;line-height:1.9}
 .instc [data-install]{align-self:flex-start}
 @media(max-width:760px){.duo{grid-template-columns:1fr}}
+.tr4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.tr4 .track{flex-direction:column;align-items:flex-start;margin:0;height:100%}
+.lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.lvc{padding:0;overflow:hidden}.lvh{background:var(--gl);padding:12px 14px}.lvh span{display:block;font-size:12px;color:var(--gd);font-weight:700}.lvh b{font-size:15px;line-height:1.5}
+.lvc dl{margin:0;padding:10px 14px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px}.lvc dt{color:var(--mute)}.lvc dd{margin:0;font-weight:500}
+.adm{padding:12px 16px;margin-top:12px;background:#FBF6E6;border-color:#EAD9A6;font-size:14px}
+@media(max-width:760px){.tr4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lands{background:var(--g);color:#fff;border-radius:18px;padding:26px 22px;text-align:center;position:relative;overflow:hidden}
 .lands::after{content:"";position:absolute;inset:auto -40px -60px auto;width:180px;height:180px;border-radius:50%;border:24px solid rgba(201,166,70,.18)}
 .minimap{max-width:340px;margin:-6px auto 2px;position:relative;z-index:1;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 45%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 45%,transparent 100%)}
@@ -67,9 +73,9 @@
 
 <section class="hero"><div class="wrap">
   <div>
-    <small>رعاية الناشئة بالقرآن · من 8 إلى 18 سنة</small>
+    <small>برنامج قرآني وعلمي وتربوي · من 8 إلى 18 سنة</small>
     <h1>يحفظ القرآن كاملاً في سبعة مستويات</h1>
-    <p>حفظ متقن، وتلاوة صحيحة، وأصول رواية حفص، ومنظومة في كل مستوى، وتربية على الآداب والأخلاق.</p>
+    <p>حفظ القرآن الكريم، وحفظ المتون وشرحها، وتربية إيمانية وسلوكية، ووعي بقضايا الأمة.</p>
     <a href="register.html" class="btn wh">سجّل ابنك</a>
   </div>
   <svg viewBox="0 0 350 170" role="img" aria-label="رسم: طفل يجلس أمام مصحف مفتوح على حامل">
@@ -97,15 +103,16 @@
     </div>
   </section>
 
-  <section class="sec cols">
-    <div>
-      <h2>خمسة مسارات في كل مستوى</h2>
-      <div id="tracks"></div>
-    </div>
-    <div>
-      <h2>المستويات السبعة</h2>
-      <div class="card lv" id="levels"></div>
-    </div>
+  <section class="sec">
+    <h2>أربعة مسارات مستقلة في كل مستوى</h2>
+    <div class="tr4" id="tracks"></div>
+  </section>
+
+  <section class="sec">
+    <h2>المستويات السبعة</h2>
+    <p class="muted" style="margin:-6px 0 12px">كل مستوى 4 أشهر (16 أسبوعاً)، والبرنامج كاملاً 28 شهراً. لا ينتقل الطالب بمرور المدة، بل بإتمام مساراته الأربعة واجتياز اختباراتها واعتماد الإدارة.</p>
+    <div class="lvgrid" id="levels"></div>
+    <div class="card adm"><b>شرط الالتحاق:</b> أن يكون الطالب حافظاً لجزأي تبارك وعمّ (29 و30)، وأن يجتاز اختبار القبول ويُتقن محفوظه.</div>
   </section>
 
   <section class="sec pub" id="pQuotes"><h2>قالوا عنا</h2><div class="quotes" id="qList"></div></section>
@@ -130,7 +137,7 @@
     <h2>كيف يبدأ ابنك؟</h2>
     <div class="steps">
       <div class="card"><b>1</b>تسجّل بياناتك وبيانات ابنك.</div>
-      <div class="card"><b>2</b>يُختبر ابنك لتحديد ما يحفظه ومستواه.</div>
+      <div class="card"><b>2</b>يُختبر ابنك اختبار القبول في جزأي تبارك وعمّ.</div>
       <div class="card"><b>3</b>يُضم إلى مجموعة معلمه.</div>
       <div class="card"><b>4</b>تصلك بيانات دخوله ومواعيد جلساته عبر واتساب.</div>
     </div>
@@ -143,19 +150,19 @@
 </main>
 <footer>منصة المسلم الصغير · إشراف أ. أنس حسام عكيلة – غزة، فلسطين</footer>
 
-<script>
-{
+<script type="module">
+import { loadCurriculum } from "./js/curriculum.js";
+import { esc } from "./js/common.js";
 const tracks=[
- ['١','الحفظ','مقدار محدد من القرآن يُحفظ ويُسمَّع'],
- ['٢','شرح التجويد','أصول رواية حفص عن عاصم'],
- ['٣','الحلقة التربوية','12 موضوعاً: شرح ومناقشة وتكليف عملي'],
- ['٤','تصحيح التلاوة','تطبيق عملي وتصحيح للقراءة'],
- ['٥','حفظ المنظومة','منظومة كاملة في كل مستوى']];
+ ['١','حفظ القرآن الكريم','أربعة أجزاء جديدة في كل مستوى، حتى يُتمّ الطالب القرآن كاملاً.'],
+ ['٢','حفظ المتن','متن علمي يحفظه الطالب في كل مستوى.'],
+ ['٣','شرح المتن والتأصيل','دراسة المتن وفهمه وشرحه في مجاله العلمي.'],
+ ['٤','المسار التربوي الأسبوعي','الفقه، والأخلاق، والآداب، والسيرة: درس كل أسبوع.']];
 document.getElementById('tracks').innerHTML=tracks.map(t=>`<div class="card track"><i>${t[0]}</i><div><b>${t[1]}</b><span>${t[2]}</span></div></div>`).join('');
-const juz=['30–28','27–25','24–20','19–15','14–10','9–5','4–1'];
 const ord=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع'];
-document.getElementById('levels').innerHTML=ord.map((o,i)=>`<div><b>المستوى ${o}</b><span>الأجزاء ${juz[i]}</span></div>`).join('')+'<p>مدة كل مستوى 3 أشهر، ولا يكتمل إلا بإتمام مساراته الخمسة.</p>';
-}
+const C=await loadCurriculum();
+document.getElementById('levels').innerHTML=C.levels.map((l,i)=>`<div class="card lvc"><div class="lvh"><span>المستوى ${ord[i]}</span><b>${esc(l.title)}</b></div>
+  <dl><dt>الحفظ</dt><dd>الأجزاء ${esc(l.juz.join('، '))}</dd><dt>المتن</dt><dd>${esc(l.matn)}</dd><dt>الشرح</dt><dd>${esc(l.field)}</dd></dl></div>`).join('');
 </script>
 <script type="module">
 import { shareBox } from "./js/common.js";

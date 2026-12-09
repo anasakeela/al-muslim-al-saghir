@@ -111,6 +111,11 @@ service cloud.firestore {
     }
 
     // محتوى الصفحة العامة: يقرؤه كل الزوار، ويكتبه المشرف
+    // المنهج: يقرؤه الجميع (ملخّصه في الصفحة العامة)، ويعدّله المشرف
+    match /curriculum/{id} {
+      allow read: if true;
+    }
+
     match /public/{id} {
       allow read: if true;
     }
