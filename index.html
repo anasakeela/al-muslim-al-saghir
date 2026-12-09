@@ -102,7 +102,6 @@
     </div>
   </section>
 
-  <section class="sec pub" id="pTeachers"><h2>الكادر التربوي</h2><div class="tgrid" id="tGrid"></div></section>
   <section class="sec pub" id="pQuotes"><h2>قالوا عنا</h2><div class="quotes" id="qList"></div></section>
   <section class="sec pub" id="pStudents">
     <div class="lands">
@@ -156,7 +155,6 @@ import { getDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-
 const $=id=>document.getElementById(id);
 const P=await getDoc(doc(db,'public','home')).then(d=>d.exists()?d.data():null).catch(()=>null);
 if(P){
-  if(P.teachers?.length){ $('tGrid').innerHTML=P.teachers.map(t=>`<div class="card tcard">${avatar(t.name,t.photo)}<b>${esc(t.name)}</b></div>`).join(''); $('pTeachers').classList.add('on'); }
   if(P.testimonials?.length){ $('qList').innerHTML=P.testimonials.map(q=>`<div class="card quote"><p>${esc(q.text)}</p><div><b>${esc(q.name)}</b>${q.role?`<br><span>${esc(q.role)}</span>`:''}</div></div>`).join(''); $('pQuotes').classList.add('on'); }
   const cs=P.countries||[];
   if(cs.length){ $('cList').innerHTML=cs.map(c=>`<span>${esc(c.name)}</span>`).join(''); $('pStudents').classList.add('on'); drawMap(cs.map(c=>c.name)); }
