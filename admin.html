@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209j">
+<link rel="stylesheet" href="css/style.css?v=20261209k">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -361,12 +361,12 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db, auth } from "./js/firebase.js?v=20261209j";
-import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209j";
-import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209j";
-import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209j";
-import { computeStats } from "./js/stats.js?v=20261209j";
-import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209j";
+import { db, auth } from "./js/firebase.js?v=20261209k";
+import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209k";
+import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209k";
+import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209k";
+import { computeStats } from "./js/stats.js?v=20261209k";
+import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209k";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const S={users:[],students:[],halaqat:[],requests:[]};
