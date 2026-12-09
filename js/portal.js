@@ -1,6 +1,6 @@
 // لوحة الطالب وولي الأمر (مشتركة)
-import { db } from "./firebase.js";
-import { esc, $, toast, TRACKS, LEVELS, LEVEL_JUZ, ATTEND, fmtDate, trackPct, STATUS } from "./common.js";
+import { db } from "./firebase.js?v=20261209c";
+import { esc, $, toast, TRACKS, LEVELS, LEVEL_JUZ, ATTEND, fmtDate, trackPct, STATUS } from "./common.js?v=20261209c";
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const trackName = (k) => TRACKS.find((t) => t.k === k)?.n || k;
@@ -184,7 +184,7 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92
 `;
 
 // بطاقة «هذا الأسبوع» من تقويم الدورة
-import { cycleWeeks, cycleEnd, currentWeek, fmtShort, ymd, EVENT_TYPES, ARTS } from "./curriculum.js";
+import { cycleWeeks, cycleEnd, currentWeek, fmtShort, ymd, EVENT_TYPES, ARTS } from "./curriculum.js?v=20261209c";
 import { getDocs as _gd, query as _q, collection as _c, where as _w } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 export async function loadCycleFor(halaqaId, level) {
   if (!halaqaId) return null;
