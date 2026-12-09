@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209h">
+<link rel="stylesheet" href="css/style.css?v=20261209j">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -361,12 +361,12 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db, auth } from "./js/firebase.js?v=20261209h";
-import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209h";
-import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209h";
-import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS } from "./js/common.js?v=20261209h";
-import { computeStats } from "./js/stats.js?v=20261209h";
-import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209h";
+import { db, auth } from "./js/firebase.js?v=20261209j";
+import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209j";
+import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209j";
+import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209j";
+import { computeStats } from "./js/stats.js?v=20261209j";
+import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209j";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const S={users:[],students:[],halaqat:[],requests:[]};
@@ -386,7 +386,7 @@ guard(['viewer'],async(p)=>{
 });
 
 async function loadAll(){
-  const names=['users','students','halaqat','requests','materials','quizzes','photos','resetRequests','cycles','events'];
+  const names=['users','students','halaqat','requests','materials','quizzes','photos','resetRequests','cycles','events','certs'];
   const cut=new Date(Date.now()-30*86400000); const cutS=`${cut.getFullYear()}-${String(cut.getMonth()+1).padStart(2,'0')}-${String(cut.getDate()).padStart(2,'0')}`;
   S.sessions=(await getDocs(query(collection(db,'sessions'),where('date','>=',cutS))).catch(()=>({docs:[]}))).docs.map(d=>d.data());
   S.tlogs=(await getDocs(query(collection(db,'teacherLogs'),where('date','>=',cutS))).catch(()=>({docs:[]}))).docs.map(d=>d.data()).sort((a,b)=>b.date.localeCompare(a.date)||(a.in||'').localeCompare(b.in||''));
@@ -397,6 +397,10 @@ async function loadAll(){
   names.forEach((n,i)=>S[n]=snaps[i].docs.map(d=>({id:d.id,...d.data()})));
   S.requests.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
   renderAll();
+  // سجل التحقق للشهادات المعتمدة سابقاً
+  if(!RO) for(const st of S.students) for(const h of (st.history||[]).filter(h=>h.result!=='fail')){
+    const id=st.id+'_'+h.level; if(!S.certs.some(c=>c.id===id)){ S.certs.push({id}); setDoc(doc(db,'certs',id),{name:st.name,sex:st.sex||'',level:+h.level,grade:h.grade||'',approvedAt:h.approvedAt}).catch(()=>{}); }
+  }
 }
 const photoOf=id=>(S.photos||[]).find(x=>x.id===id)?.data||'';
 const viewers=()=>S.users.filter(u=>u.role==='viewer');
@@ -887,11 +891,18 @@ function suggestText(juz){
 // اعتماد إكمال المستوى
 const ready=()=>S.students.filter(s=>s.status!=='archived'&&s.status!=='paused'&&passCheck(s,S.pass).doneAll&&passCheck(s,S.pass).items.length);
 const allTests=s=>passCheck(s,S.pass).ok;
+function gradeOpts(s){
+  const sc=(S.sessions||[]).filter(x=>x.studentId===s.id).flatMap(x=>Object.values(x.tracks||{}).map(t=>t.score)).filter(v=>v!==null&&v!==undefined&&v!=='');
+  const def=sc.length?gradeOf(Math.round(sc.reduce((a,b)=>a+ +b,0)/sc.length),S.grades):'';
+  const labels=(S.grades&&S.grades.length?S.grades:DEFAULT_GRADES).map(g=>g.label);
+  return '<option value="">— بلا تقدير —</option>'+labels.map(l=>`<option ${l===def?'selected':''}>${esc(l)}</option>`).join('');
+}
 function renderApprovals(){
   const r=ready(); const n=r.filter(allTests).length; $('apCount').hidden=!n; $('apCount').textContent=n;
   $('apList').innerHTML=r.length?r.map(s=>`<div class="card req">
     <div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><span class="chip">المستوى ${LEVELS[(s.level||1)-1]}</span></div>
     <div class="small" style="display:flex;flex-direction:column;gap:4px">${passCheck(s,S.pass).items.map(i=>`<div>${esc(i.label)} (${esc(tName(s.trackTeachers?.[i.k]))}): ${i.ok?'<b style="color:var(--gd)">✓</b>':'<b style="color:var(--bad)">لم يكتمل بعد</b>'}</div>`).join('')}</div>
+    <label>التقدير في الشهادة<select data-gr="${s.id}">${gradeOpts(s)}</select></label>
     <label>ملاحظة المشرف<textarea rows="2" data-note="${s.id}" placeholder="تظهر في ملف الطالب"></textarea></label>
     <div class="row"><button class="btn pri sm" data-ap="${s.id}" ${allTests(s)?'':'disabled title="يلزم اكتمال شروط الاجتياز"'}>${(s.level||1)>=7?'اعتماد الاجتياز والختم':'اعتماد الاجتياز ونقله للمستوى التالي'}</button><button class="btn ghost sm" data-back="${s.id}">إعادة للاستكمال</button><button class="btn danger sm" data-fail="${s.id}">غير مجتاز – يعيد المستوى</button></div>
   </div>`).join(''):'<div class="card empty">لا توجد طلبات اعتماد الآن.</div>';
@@ -903,12 +914,14 @@ $('apList').onclick=async e=>{
   if(f){ const note=document.querySelector(`[data-note="${s.id}"]`).value.trim(); if(!confirm(`تسجيل «${s.name}» غير مجتاز للمستوى ${LEVELS[(s.level||1)-1]}؟ سيعيد المستوى من جديد.`)) return;
     await updateDoc(doc(db,'students',s.id),{status:'failed',trackDone:{},testPassed:{},progress:{},history:arrayUnion({level:s.level||1,result:'fail',approvedAt:new Date().toISOString(),note})}); await loadAll(); return toast('سُجّل غير مجتاز'); }
   if(!allTests(s)) return toast('يلزم اكتمال شروط الاجتياز',true);
-  const lv=s.level||1, note=document.querySelector(`[data-note="${s.id}"]`).value.trim();
+  const lv=s.level||1, note=document.querySelector(`[data-note="${s.id}"]`).value.trim(), grade=document.querySelector(`[data-gr="${s.id}"]`).value;
   if(!confirm(`اعتماد إكمال «${s.name}» للمستوى ${LEVELS[lv-1]}؟`)) return;
-  const entry={level:lv,result:'pass',approvedAt:new Date().toISOString(),note};
+  const entry={level:lv,result:'pass',approvedAt:new Date().toISOString(),note,grade};
   const reset={trackDone:{},testPassed:{},progress:{},history:arrayUnion(entry)};
   const upd=lv>=7?{...reset,status:'passed',khatm:true}:{...reset,level:lv+1,status:'active'};
-  await updateDoc(doc(db,'students',s.id),upd); await loadAll(); toast(lv>=7?'اعتُمد الختم، بارك الله فيه':'نُقل للمستوى '+LEVELS[lv]);
+  await updateDoc(doc(db,'students',s.id),upd);
+  await setDoc(doc(db,'certs',s.id+'_'+lv),{name:s.name,sex:s.sex||'',level:lv,grade,approvedAt:entry.approvedAt}).catch(()=>{});
+  await loadAll(); toast(lv>=7?'اعتُمد الختم، بارك الله فيه':'نُقل للمستوى '+LEVELS[lv]);
 };
 
 
