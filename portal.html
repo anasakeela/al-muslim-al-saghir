@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209r">
+<link rel="stylesheet" href="css/style.css?v=20261209s">
 <style id="pcss"></style>
 <style>.ro #sendForm,.ro [data-quiz]{display:none!important}.hero2 .pic+div{flex:1}.hero2 .pic{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.6);flex:none}</style>
 </head>
@@ -43,10 +43,10 @@
 <dialog id="dQuiz"><div class="dlg"></div></dialog>
 
 <script type="module">
-import { db } from "./js/firebase.js?v=20261209r";
-import { guard, logout, esc, $, toast, isOverseer, addPasswordButton, installBox, todayStr } from "./js/common.js?v=20261209r";
-import { PORTAL_CSS, WEEK_CSS, loadCycleFor, weekCardHTML, loadStudentData, summaryHTML, levelsHTML, sessionsHTML, materialsHTML, quizzesHTML, messagesHTML, sendMessage, runQuiz } from "./js/portal.js?v=20261209r";
-import { loadCurriculum } from "./js/curriculum.js?v=20261209r";
+import { db } from "./js/firebase.js?v=20261209s";
+import { guard, logout, esc, $, toast, isOverseer, addPasswordButton, installBox, todayStr } from "./js/common.js?v=20261209s";
+import { PORTAL_CSS, WEEK_CSS, loadCycleFor, weekCardHTML, loadStudentData, summaryHTML, levelsHTML, sessionsHTML, materialsHTML, quizzesHTML, messagesHTML, sendMessage, runQuiz } from "./js/portal.js?v=20261209s";
+import { loadCurriculum } from "./js/curriculum.js?v=20261209s";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 $('pcss').textContent=PORTAL_CSS+WEEK_CSS;

@@ -1,6 +1,6 @@
 // لوحة الطالب وولي الأمر (مشتركة)
-import { db } from "./firebase.js?v=20261209r";
-import { esc, $, toast, TRACKS, LEVELS, LEVEL_JUZ, ATTEND, fmtDate, trackPct, STATUS, passRulesOf, passCheck } from "./common.js?v=20261209r";
+import { db } from "./firebase.js?v=20261209s";
+import { esc, $, toast, TRACKS, LEVELS, LEVEL_JUZ, ATTEND, fmtDate, trackPct, STATUS, passRulesOf, passCheck } from "./common.js?v=20261209s";
 import { collection, query, where, getDocs, addDoc, serverTimestamp, getDoc as _gdoc, doc as _doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const trackName = (k) => TRACKS.find((t) => t.k === k)?.n || k;
@@ -46,6 +46,7 @@ export function summaryHTML(st, d) {
     ${khatm ? "" : `<span>الأجزاء ${LEVEL_JUZ[lv - 1]} · ${st.memo === "hafiz" ? "حافظ / مثبِّت" : "يحفظ جديداً"}</span>`}</div>
     <div class="ring" style="--p:${Math.round((done / tot) * 100)}"><span>${done}/${tot}</span><small>شروط الاجتياز</small></div>
   </div>
+  <a class="card idcard" href="card.html?sid=${st.id}"><span>🪪</span><div><b>بطاقة الطالب</b><small>بطاقة باسمك وصورتك ومستواك، تنزّلها صورة أو تطبعها</small></div><em>فتح</em></a>
   <div class="stats3">
     <div class="card"><b>${d.sessions.length}</b><span>جلسة مسجلة</span></div>
     <div class="card"><b>${att === null ? "—" : att + "٪"}</b><span>نسبة الحضور</span></div>
@@ -152,6 +153,7 @@ export function runQuiz(q, st, me, onDone) {
 }
 
 export const PORTAL_CSS = `
+.idcard{display:flex;align-items:center;gap:12px;padding:12px 16px;text-decoration:none;color:inherit;background:linear-gradient(135deg,#FBF8F1,#fff);border-color:#E6D3A3}.idcard>span{font-size:28px}.idcard div{flex:1}.idcard b{display:block}.idcard small{color:var(--mute);font-size:13px}.idcard em{font-style:normal;color:#A77C1F;font-weight:700}
 .tgv{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}.tgv th{font-size:12px;color:var(--mute);font-weight:500;padding:8px;text-align:start;border-bottom:1px solid var(--line)}.tgv th small{font-weight:700;color:var(--gd)}.tgv td{padding:9px 8px;border-bottom:1px solid #EEF1EF}.tgv td:first-child{color:var(--mute);width:3em}.scroll{overflow-x:auto}
 .lvl{display:flex;flex-direction:column}.lv{display:flex;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid #EEF1EF}.lv:last-child{border:0}
 .lv i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:#EEF1EF;color:var(--mute);flex:none}
@@ -188,7 +190,7 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92
 `;
 
 // بطاقة «هذا الأسبوع» من تقويم الدورة
-import { cycleWeeks, cycleEnd, currentWeek, fmtShort, ymd, EVENT_TYPES, ARTS } from "./curriculum.js?v=20261209r";
+import { cycleWeeks, cycleEnd, currentWeek, fmtShort, ymd, EVENT_TYPES, ARTS } from "./curriculum.js?v=20261209s";
 import { getDocs as _gd, query as _q, collection as _c, where as _w } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 export async function loadCycleFor(halaqaId, level) {
   if (!halaqaId) return null;

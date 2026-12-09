@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بطاقة الطالب – المسلم الصغير</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4F">
+<link rel="icon" href="icons/icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css?v=20261209s">
+<script src="js/qrcode.js?v=20261209s"></script>
+<style>
+body{background:#E9ECEA}
+.tools{display:flex;gap:10px;justify-content:center;padding:16px;flex-wrap:wrap}
+#cv{display:block;width:min(720px,94vw);height:auto;margin:0 auto 28px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.15);background:#fff}
+.err{max-width:520px;margin:60px auto;text-align:center;padding:24px}
+@media print{body{background:#fff}.tools{display:none}#cv{width:85.6mm;box-shadow:none;border-radius:3mm;margin:10mm auto}}
+</style>
+</head>
+<body>
+<div class="tools"><button class="btn pri" id="dl">تنزيل البطاقة صورة</button><button class="btn out" id="print">طباعة</button><button class="btn ghost" onclick="history.back()">رجوع</button></div>
+<div id="out"><p class="muted" style="text-align:center">جارٍ تجهيز البطاقة…</p></div>
+
+<script type="module">
+import { db } from "./js/firebase.js?v=20261209s";
+import { guard, $, LEVELS, LEVEL_JUZ, SITE } from "./js/common.js?v=20261209s";
+import { getDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+const sid=new URLSearchParams(location.search).get('sid');
+const W=1600,H=1010, TEAL='#005F70', DARK='#053F4A', GOLD='#A77C1F', CREAM='#FBF8F1';
+const img=src=>new Promise(r=>{ if(!src) return r(null); const i=new Image(); i.onload=()=>r(i); i.onerror=()=>r(null); i.src=src; });
+async function fonts(){
+  const F=[['Readex',400,'fonts/readex-ar-400.woff2'],['Readex',400,'fonts/readex-la-400.woff2'],['Readex',700,'fonts/readex-ar-700.woff2'],['Readex',700,'fonts/readex-la-700.woff2'],['Alex',700,'fonts/alex-ar-700.woff2'],['Alex',700,'fonts/alex-la-700.woff2']];
+  await Promise.all(F.map(([f,w,u])=>new FontFace(f,`url(${u})`,{weight:String(w)}).load().then(x=>document.fonts.add(x)).catch(()=>{})));
+}
+function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function fit(c,t,font,size,max){ let s=size; c.font=`${font.replace('$',s)}`; while(c.measureText(t).width>max&&s>20){ s-=2; c.font=font.replace('$',s); } return s; }
+
+guard(['student','guardian','teacher','viewer'],async()=>{
+  let st=null; try{ const d=await getDoc(doc(db,'students',sid)); st=d.exists()?{id:d.id,...d.data()}:null; }catch(e){}
+  if(!st){ $('out').innerHTML='<div class="card err">تعذّر فتح بطاقة هذا الطالب.</div>'; $('dl').hidden=$('print').hidden=true; return; }
+  const [ph,hl]=await Promise.all([getDoc(doc(db,'photos',sid)).then(x=>x.exists()?x.data().data:null).catch(()=>null), st.halaqaId?getDoc(doc(db,'halaqat',st.halaqaId)).then(x=>x.exists()?x.data().name:'').catch(()=>''):'']);
+  await fonts();
+  const [logo,photo]=await Promise.all([img('img/logo.png'),img(ph)]);
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; cv.id='cv'; const c=cv.getContext('2d');
+  c.direction='rtl';
+  // الخلفية
+  c.fillStyle=CREAM; c.fillRect(0,0,W,H);
+  c.fillStyle=TEAL; c.fillRect(0,0,W,230);
+  c.fillStyle=GOLD; c.fillRect(0,230,W,10); c.fillRect(0,H-26,W,26);
+  // زخرفة خفيفة
+  c.globalAlpha=.06; c.fillStyle=TEAL; for(let i=0;i<6;i++){ c.beginPath(); c.arc(140+i*30,H-60,220-i*30,0,Math.PI*2); c.fill(); } c.globalAlpha=1;
+  // الرأس: الشعار والاسم
+  c.fillStyle='#fff'; c.beginPath(); c.arc(W-130,115,92,0,Math.PI*2); c.fill();
+  if(logo){ const s=150/Math.max(logo.width,logo.height); c.drawImage(logo,W-130-logo.width*s/2,115-logo.height*s/2,logo.width*s,logo.height*s); }
+  c.textAlign='right'; c.fillStyle='#fff'; c.font='700 62px Alex'; c.fillText('منصة المسلم الصغير',W-260,108);
+  c.fillStyle='#F3D58A'; c.font='400 36px Readex'; c.fillText('لحفظ القرآن الكريم وعلومه',W-260,166);
+  c.textAlign='left'; c.fillStyle='#fff'; c.font='700 46px Alex'; c.fillText('بطاقة طالب',70,136);
+  // الصورة
+  const px=W-430,py=300,pw=340,ph2=420;
+  c.save(); rr(c,px,py,pw,ph2,28); c.fillStyle='#E7EFEE'; c.fill(); c.clip();
+  if(photo){ const s=Math.max(pw/photo.width,ph2/photo.height); c.drawImage(photo,px+(pw-photo.width*s)/2,py+(ph2-photo.height*s)/2,photo.width*s,photo.height*s); }
+  else{ c.fillStyle=TEAL; c.font='700 190px Alex'; c.textAlign='center'; c.fillText((st.name||'؟').trim()[0],px+pw/2,py+ph2/2+70); }
+  c.restore(); rr(c,px,py,pw,ph2,28); c.lineWidth=8; c.strokeStyle=GOLD; c.stroke();
+  // البيانات
+  const R=px-60, maxW=R-330; c.textAlign='right';
+  c.fillStyle=DARK; fit(c,st.name,'700 $px Alex',72,maxW); c.fillText(st.name,R,370);
+  c.fillStyle=GOLD; c.fillRect(R-140,398,140,6);
+  const lv=st.level||1, khatm=st.khatm||st.status==='passed'&&lv>=7;
+  const rows=[
+    ['المستوى', khatm?'خاتم للقرآن الكريم':`${LEVELS[lv-1]} (الأجزاء ${LEVEL_JUZ[lv-1]})`],
+    ['الحلقة', hl||'—'],
+    ['رقم الطالب', st.username||'—'],
+    ['تاريخ الالتحاق', st.joinDate?st.joinDate.split('-').reverse().join(' / '):'—'],
+  ];
+  rows.forEach(([k,v],i)=>{ const y=490+i*82;
+    c.fillStyle='#6B7773'; c.font='400 36px Readex'; c.fillText(k+':',R,y);
+    const kw=c.measureText(k+':').width+22; c.fillStyle=DARK; fit(c,v,'700 $px Readex',40,maxW-kw); c.fillText(v,R-kw,y); });
+  // رمز QR للمنصة
+  const qr=qrcode(0,'M'); qr.addData(SITE+'login.html'); qr.make(); const n=qr.getModuleCount(), qs=230, cell=qs/n, qx=80, qy=H-26-60-qs;
+  c.fillStyle='#fff'; rr(c,qx-16,qy-16,qs+32,qs+32,18); c.fill(); c.lineWidth=3; c.strokeStyle=GOLD; c.stroke();
+  c.fillStyle=DARK; for(let r=0;r<n;r++) for(let k=0;k<n;k++) if(qr.isDark(r,k)) c.fillRect(qx+k*cell,qy+r*cell,Math.ceil(cell),Math.ceil(cell));
+  c.textAlign='center'; c.fillStyle='#6B7773'; c.font='400 24px Readex'; c.fillText('دخول المنصة',qx+qs/2,qy+qs+50);
+  // التذييل
+  c.textAlign='right'; c.fillStyle='#6B7773'; c.font='400 28px Readex'; c.fillText('المشرف العام: أ. أنس حسام عكيلة – غزة، فلسطين',W-90,H-62);
+  $('out').innerHTML=''; $('out').appendChild(cv);
+  document.title='بطاقة '+st.name+' – المسلم الصغير';
+  $('dl').onclick=()=>{ const a=document.createElement('a'); a.download=`بطاقة ${st.name}.png`; a.href=cv.toDataURL('image/png'); a.click(); };
+  $('print').onclick=()=>window.print();
+});
+</script>
+</body>
+</html>

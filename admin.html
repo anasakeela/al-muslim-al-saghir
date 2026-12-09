@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261209r">
+<link rel="stylesheet" href="css/style.css?v=20261209s">
 <style>
 .head{background:var(--g);color:#fff}
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
@@ -363,12 +363,12 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </div></dialog>
 
 <script type="module">
-import { db, auth } from "./js/firebase.js?v=20261209r";
-import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209r";
-import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209r";
-import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209r";
-import { computeStats } from "./js/stats.js?v=20261209r";
-import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209r";
+import { db, auth } from "./js/firebase.js?v=20261209s";
+import { COUNTRIES, matchCountry } from "./js/countries.js?v=20261209s";
+import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js?v=20261209s";
+import { TRACK_ROLES, STATUS, trackPct, overallPct, todayStr, passRulesOf, passCheck, DEFAULT_PASS, gradeOf } from "./js/common.js?v=20261209s";
+import { computeStats } from "./js/stats.js?v=20261209s";
+import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js?v=20261209s";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const S={users:[],students:[],halaqat:[],requests:[]};
@@ -501,7 +501,7 @@ function renderRequests(){
       ${r.status==='archived'?`<div class="row"><button class="btn pri sm" data-acc="${r.id}">قبول وإنشاء الحساب</button><button class="btn out sm" data-unarc="${r.id}">إعادة إلى الطلبات الجديدة</button><button class="btn danger sm" data-rdel="${r.id}">حذف نهائي</button></div>`:''}
       ${r.status==='accepted'&&r.studentId?`<div class="row"><a class="btn ghost sm" href="portal.html?sid=${r.studentId}">صفحة الطالب</a></div>`:''}
     </div>`;};
-  const news=S.requests.filter(r=>r.status==='new'), arc=S.requests.filter(r=>r.status==='archived'), acc=S.requests.filter(r=>r.status==='accepted');
+  const news=S.requests.filter(r=>r.status==='new'), arc=S.requests.filter(r=>r.status==='archived'), acc=S.requests.filter(r=>r.status==='accepted'&&S.students.some(s=>s.id===r.studentId));
   $('reqList').innerHTML=(news.length?news.map(card).join(''):'<div class="card empty">لا توجد طلبات تسجيل جديدة. تصل هنا من صفحة «سجّل ابنك».</div>')
     +(arc.length?`<details class="arcbox"><summary>الطلبات المؤرشفة (${arc.length})</summary><p class="small muted">طلبات أخفيتها دون قبول. يمكنك إعادتها إلى الطلبات الجديدة أو حذفها نهائياً.</p>${arc.map(card).join('')}</details>`:'')
     +(acc.length?`<details class="arcbox"><summary>الطلبات المقبولة (${acc.length})</summary><p class="small muted">طلبات قُبلت وأُنشئ لأصحابها حسابات.</p>${acc.map(card).join('')}</details>`:'');
@@ -532,7 +532,7 @@ function renderStudents(){
   $('studentList').innerHTML=list.length?list.map(s=>`<div class="item">
     <div class="who">${avatar(s.name,photoOf(s.id))}<div><div class="t">${esc(s.name)} ${s.memo==='hafiz'?'<span class="chip">حافظ</span>':''} ${s.status&&s.status!=='active'&&STATUS[s.status]?`<span class="chip ${s.status==='failed'?'warn':'gray'}">${STATUS[s.status]}</span>`:''}</div>
     <div class="s">المستوى ${LEVELS[(s.level||1)-1]} · ${esc(hName(s.halaqaId))} · الإنجاز ${overallPct(s)}٪ · <bdi>${esc(s.username||'')}</bdi></div></div></div>
-    <div class="row"><a class="btn ghost sm" href="portal.html?sid=${s.id}">صفحته</a><button class="btn ghost sm" data-cr="${s.id}">بيانات الدخول</button><button class="btn ghost sm" data-ed="${s.id}">تعديل</button><button class="btn danger sm" data-del="${s.id}">حذف</button></div>
+    <div class="row"><a class="btn ghost sm" href="portal.html?sid=${s.id}">صفحته</a><a class="btn ghost sm" href="card.html?sid=${s.id}">البطاقة</a><button class="btn ghost sm" data-cr="${s.id}">بيانات الدخول</button><button class="btn ghost sm" data-ed="${s.id}">تعديل</button><button class="btn danger sm" data-del="${s.id}">حذف</button></div>
   </div>`).join(''):'<div class="empty">لا يوجد طلاب'+(q||f?' بهذا البحث':' بعد')+'.</div>';
 }
 $('q').oninput=renderStudents; $('fHalaqa').onchange=renderStudents;
@@ -545,6 +545,8 @@ $('studentList').onclick=async e=>{
     const s=S.students.find(x=>x.id===del.dataset.del);
     if(!confirmBox(`حذف الطالب «${s.name}»؟ سيُوقف دخوله وتُحذف بياناته.`)) return;
     await deleteDoc(doc(db,'students',s.id));
+    for(const r of S.requests.filter(r=>r.studentId===s.id)) await deleteDoc(doc(db,'requests',r.id)).catch(()=>{});
+    S.requests=S.requests.filter(r=>r.studentId!==s.id);
     if(s.uid) await deleteDoc(doc(db,'users',s.uid)).catch(()=>{});
     if(s.guardianUid) await updateDoc(doc(db,'users',s.guardianUid),{children:arrayRemove(s.id)}).catch(()=>{});
     S.students=S.students.filter(x=>x.id!==s.id); renderAll(); toast('حُذف الطالب');
