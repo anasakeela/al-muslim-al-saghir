@@ -104,6 +104,7 @@ $('kids').onclick=e=>{const b=e.target.closest('[data-k]');if(b)pick(b.dataset.k
 $('ptabs').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;
   document.querySelectorAll('#ptabs button').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+view));
+  $('inst').hidden=view!=='sum';
   if(view==='msg'){const m=$('msgs');if(m)m.scrollTop=m.scrollHeight;}};
 $('v-quiz').onclick=e=>{const b=e.target.closest('[data-quiz]');if(!b)return;runQuiz(data.quizzes.find(q=>q.id===b.dataset.quiz),cur,ME,async()=>{data=await loadStudentData(cur,ME);draw();toast('حُفظت نتيجتك');});};
 $('v-msg').addEventListener('submit',async e=>{

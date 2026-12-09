@@ -92,7 +92,10 @@ export function sessionsHTML(d) {
 
 export function materialsHTML(d) {
   if (!d.materials.length) return '<div class="card empty">لم تُضف مواد لهذا المستوى بعد.</div>';
-  return d.materials.map((m) => `<details class="card mat"><summary><span class="chip gray">${esc(trackName(m.track))}</span> ${esc(m.title)}</summary><div class="body">${esc(m.body).replace(/\n/g, "<br>")}</div></details>`).join("");
+  return d.materials.map((m) => {
+    const links = `${m.video ? `<a class="btn pri sm" href="${esc(m.video)}" target="_blank" rel="noopener">▶ شاهد الفيديو</a>` : ""}${m.pdf ? `<a class="btn out sm" href="${esc(m.pdf)}" target="_blank" rel="noopener">📄 افتح الملف PDF</a>` : ""}`;
+    return `<div class="card mat"><div class="mh"><span class="chip gray">${esc(trackName(m.track))}</span><b>${esc(m.title)}</b></div>${links ? `<div class="row ml">${links}</div>` : ""}${m.body ? `<details><summary class="small">النص</summary><div class="body">${esc(m.body).replace(/\n/g, "<br>")}</div></details>` : ""}</div>`;
+  }).join("");
 }
 
 export function quizzesHTML(d, canTake) {
@@ -168,7 +171,7 @@ h2{font-size:18px;margin:6px 0 0}
 .item .t{font-weight:700}.item .s{font-size:13px;color:var(--mute)}
 .e{padding:14px;font-size:14px;display:flex;flex-direction:column;gap:4px}.note{background:#FBF6E6;border-radius:8px;padding:6px 10px;font-size:13px}
 .empty{padding:26px 16px;text-align:center;color:var(--mute)}
-.mat summary{padding:14px 16px;cursor:pointer;font-weight:700;list-style:none;display:flex;gap:8px;align-items:center}.mat .body{padding:0 16px 16px;line-height:2}
+.mat{padding:14px 16px;display:flex;flex-direction:column;gap:10px}.mat .mh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mat .mh b{font-size:16px}.mat summary{cursor:pointer;color:var(--g)}.mat .body{padding-top:8px;line-height:2}
 .chat{display:flex;flex-direction:column}.msgs{display:flex;flex-direction:column;gap:8px;padding:14px;max-height:60vh;overflow:auto}
 .msgb{background:#EEF1EF;border-radius:12px;padding:8px 12px;max-width:85%;align-self:flex-start;font-size:14px}.msgb.mine{background:var(--gl);align-self:flex-end}
 .msgb .who{font-size:11px;color:var(--mute)}.msgb .when{font-size:10px;color:var(--mute);text-align:left}

@@ -283,7 +283,8 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <div class="g2"><label>المستوى<select id="mLevel"></select></label><label>المسار<select id="mTrack"></select></label></div>
   <label>العنوان<input id="mName" placeholder="مثلاً: أحكام النون الساكنة والتنوين"></label>
   <label>الترتيب<input id="mOrder" inputmode="numeric" placeholder="1"></label>
-  <label>النص<textarea id="mBody" rows="10" placeholder="الصق نص المادة هنا"></textarea></label>
+  <div class="g2"><label>رابط الفيديو (يوتيوب أو درايف)<input id="mVideo" type="url" dir="ltr" style="text-align:right" placeholder="https://youtube.com/..."></label><label>رابط PDF (درايف)<input id="mPdf" type="url" dir="ltr" style="text-align:right" placeholder="https://drive.google.com/..."></label></div>
+  <label>النص (اختياري إن وضعت رابطاً)<textarea id="mBody" rows="8" placeholder="شرح أو ملخّص يظهر تحت الروابط"></textarea></label>
   <div class="msg" id="mMsg"></div>
   <div class="row"><button class="btn pri" id="mSave" style="flex:1">حفظ</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
 </form></dialog>
@@ -738,22 +739,25 @@ const trN=k=>TRACKS.find(t=>t.k===k)?.n||k;
 function renderContent(){
   const lv=+$('cLevel').value||1;
   const mats=(S.materials||[]).filter(m=>m.level===lv).sort((a,b)=>(a.order||0)-(b.order||0));
-  $('matList').innerHTML=mats.length?mats.map(m=>`<div class="item"><div><div class="t">${esc(m.title)}</div><div class="s">${esc(trN(m.track))} · ${esc((m.body||'').slice(0,60))}…</div></div><div class="row"><button class="btn ghost sm" data-med="${m.id}">تعديل</button><button class="btn danger sm" data-mdel="${m.id}">حذف</button></div></div>`).join(''):'<div class="empty">لا توجد مواد لهذا المستوى. أضف نصوص المنهج من زر «+ مادة دراسية».</div>';
+  $('matList').innerHTML=mats.length?mats.map(m=>`<div class="item"><div><div class="t">${esc(m.title)}</div><div class="s">${esc(trN(m.track))}${m.video?' · 🎬 فيديو':''}${m.pdf?' · 📄 PDF':''}${m.body?' · '+esc(m.body.slice(0,50))+'…':''}</div></div><div class="row"><button class="btn ghost sm" data-med="${m.id}">تعديل</button><button class="btn danger sm" data-mdel="${m.id}">حذف</button></div></div>`).join(''):'<div class="empty">لا توجد مواد لهذا المستوى. أضف نصوص المنهج من زر «+ مادة دراسية».</div>';
   const qz=(S.quizzes||[]).filter(q=>q.level===lv);
   $('quizList').innerHTML=qz.length?qz.map(q=>`<div class="item"><div><div class="t">${esc(q.title)}</div><div class="s">${esc(trN(q.track))} · ${q.questions?.length||0} أسئلة</div></div><div class="row"><button class="btn ghost sm" data-qed="${q.id}">تعديل</button><button class="btn danger sm" data-qdel="${q.id}">حذف</button></div></div>`).join(''):'<div class="empty">لا توجد اختبارات لهذا المستوى.</div>';
 }
 let editM=null, editQ=null, qDraft=[];
 function openMat(id){
   editM=id; const m=id?S.materials.find(x=>x.id===id):{level:+$('cLevel').value,track:'sharh'};
-  $('mLevel').value=m.level; $('mTrack').value=m.track; $('mName').value=m.title||''; $('mOrder').value=m.order||''; $('mBody').value=m.body||''; $('mMsg').className='msg';
+  $('mLevel').value=m.level; $('mTrack').value=m.track; $('mName').value=m.title||''; $('mOrder').value=m.order||''; $('mBody').value=m.body||''; $('mVideo').value=m.video||''; $('mPdf').value=m.pdf||''; $('mMsg').className='msg';
   $('dMat').showModal();
 }
 $('addMat').onclick=()=>openMat(null);
 $('formMat').addEventListener('submit',async e=>{
   if(e.submitter?.value==='cancel') return; e.preventDefault();
-  const title=$('mName').value.trim(),body=$('mBody').value.trim();
-  if(!title||!body){$('mMsg').className='msg err';$('mMsg').textContent='اكتب العنوان والنص.';return;}
-  const d={level:+$('mLevel').value,track:$('mTrack').value,title,body:body.slice(0,60000),order:+$('mOrder').value||0};
+  const title=$('mName').value.trim(),body=$('mBody').value.trim(),video=$('mVideo').value.trim(),pdf=$('mPdf').value.trim();
+  const bad=t=>{$('mMsg').className='msg err';$('mMsg').textContent=t;};
+  if(!title) return bad('اكتب العنوان.');
+  if(!body&&!video&&!pdf) return bad('ضع رابط فيديو أو PDF أو اكتب نصاً.');
+  if([video,pdf].some(u=>u&&!/^https:\/\//.test(u))) return bad('الروابط يجب أن تبدأ بـ https://');
+  const d={level:+$('mLevel').value,track:$('mTrack').value,title,body:body.slice(0,60000),video,pdf,order:+$('mOrder').value||0};
   if(editM) await updateDoc(doc(db,'materials',editM),d); else await addDoc(collection(db,'materials'),{...d,createdAt:serverTimestamp()});
   $('dMat').close(); $('cLevel').value=d.level; await loadAll(); toast('حُفظت المادة');
 });
