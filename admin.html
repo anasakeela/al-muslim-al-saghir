@@ -456,7 +456,7 @@ function renderRequests(){
       ${done?'':`<div class="row"><button class="btn pri sm" data-acc="${r.id}">قبول وإنشاء الحساب</button>
         <a class="btn ghost sm" target="_blank" rel="noopener" href="${waLink(r.phone,`السلام عليكم ${r.guardianName}، وصلنا طلب تسجيل ${r.childName} في منصة المسلم الصغير. نود تحديد موعد لاختبار التحديد.`)}">مراسلة لتحديد الاختبار</a>
         <button class="btn danger sm" data-arc="${r.id}">أرشفة</button></div>`}
-      ${r.status==='archived'?`<div class="row"><button class="btn out sm" data-unarc="${r.id}">إعادة إلى الطلبات الجديدة</button><button class="btn danger sm" data-rdel="${r.id}">حذف نهائي</button></div>`:''}
+      ${r.status==='archived'?`<div class="row"><button class="btn pri sm" data-acc="${r.id}">قبول وإنشاء الحساب</button><button class="btn out sm" data-unarc="${r.id}">إعادة إلى الطلبات الجديدة</button><button class="btn danger sm" data-rdel="${r.id}">حذف نهائي</button></div>`:''}
       ${r.status==='accepted'&&r.studentId?`<div class="row"><a class="btn ghost sm" href="portal.html?sid=${r.studentId}">صفحة الطالب</a></div>`:''}
     </div>`;};
   const news=S.requests.filter(r=>r.status==='new'), arc=S.requests.filter(r=>r.status==='archived'), acc=S.requests.filter(r=>r.status==='accepted');
