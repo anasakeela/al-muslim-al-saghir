@@ -60,3 +60,23 @@ export async function loadCurriculum(force = false) {
   cache = { levels: d?.levels?.length === 7 ? d.levels : DEFAULT_LEVELS, tarbiya: d?.tarbiya?.length ? d.tarbiya : DEFAULT_TARBIYA, saved: !!d };
   return cache;
 }
+
+// ===== التقويم =====
+// دورة المستوى: {level, name, start: "YYYY-MM-DD", end?, halaqaIds: []} — 16 أسبوعاً تبدأ من تاريخ البداية
+export const EVENT_TYPES = { lesson: "درس", tasmee: "تسميع", test: "اختبار", assignment: "تسليم تكليف" };
+const pad = (n) => String(n).padStart(2, "0");
+export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const parseYmd = (s) => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, m - 1, d); };
+export const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+export function cycleWeeks(c) {
+  return Array.from({ length: LEVEL_MONTHS * WEEKS_PER_MONTH }, (_, i) => ({
+    n: i + 1, month: Math.floor(i / WEEKS_PER_MONTH) + 1, week: (i % WEEKS_PER_MONTH) + 1,
+    from: addDays(c.start, i * 7), to: addDays(c.start, i * 7 + 6)
+  }));
+}
+export const cycleEnd = (c) => c.end || addDays(c.start, LEVEL_MONTHS * WEEKS_PER_MONTH * 7 - 1);
+// الأسبوع الحالي من الدورة (أو null قبل البداية / بعد النهاية)
+export function currentWeek(c, today = ymd(new Date())) {
+  return cycleWeeks(c).find((w) => today >= w.from && today <= w.to) || null;
+}
+export const fmtShort = (s) => parseYmd(s).toLocaleDateString("ar-EG", { day: "numeric", month: "long" });

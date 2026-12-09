@@ -46,7 +46,10 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .jz{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.jz button{min-height:34px;border:1px solid #C9D0CC;background:#fff;border-radius:6px;font:inherit;font-size:13px;cursor:pointer}.jz button.on{background:var(--g);border-color:var(--g);color:#fff}
 @media(max-width:480px){.jz{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .ro #addStudent,.ro #addTeacher,.ro #addViewer,.ro #addHalaqa,.ro #addMat,.ro #addQuiz,.ro [data-ed],.ro [data-del],.ro [data-cr],.ro [data-tcr],.ro [data-tdel],.ro [data-hed],.ro [data-hdel],.ro [data-med],.ro [data-mdel],.ro [data-qed],.ro [data-qdel],.ro [data-ap],.ro [data-back],.ro #apList label,.ro [data-tph],.ro [data-v=requests],.ro [data-v=settings],.ro [data-v=export],.ro [data-v=public]{display:none!important}
-.ro #currSave,.ro #currReset{display:none!important}.ro #v-curr input{pointer-events:none;border-color:transparent;background:transparent}
+.ro #currSave,.ro #currReset,.ro #addCycle,.ro [data-cyed],.ro [data-cydel],.ro [data-evadd],.ro [data-evdel]{display:none!important}
+.cy{padding:14px 16px;display:flex;flex-direction:column;gap:8px}.cy.on{border-color:var(--g);box-shadow:0 0 0 2px var(--gl)}
+.wk{width:100%;border-collapse:collapse;font-size:14px;min-width:720px}.wk th{font-size:12px;color:var(--mute);font-weight:500;text-align:start;padding:8px;border-bottom:1px solid var(--line)}.wk td{padding:8px;border-bottom:1px solid #EEF1EF;vertical-align:top}.wk tr.now td{background:#F3FAF6}.wk .btn{white-space:nowrap}.wk tr.m1 td{border-top:2px solid var(--gl)}
+.ev{display:inline-flex;align-items:center;gap:4px;font-size:12px;border-radius:99px;padding:2px 4px 2px 10px;margin:2px;background:#EEF1EF}.ev.test{background:#FBECEC;color:var(--bad)}.ev.tasmee{background:var(--gl);color:var(--gd)}.ev.assignment{background:#FBF1E3;color:#8A4A06}.ev.lesson{background:#E8F0FB;color:#1D4E89}.ev a{color:inherit;text-decoration:underline}.ev button{border:0;background:none;color:inherit;cursor:pointer;font-size:14px;min-height:24px;padding:0 4px}.ro #v-curr input{pointer-events:none;border-color:transparent;background:transparent}
 .cl{padding:16px;display:flex;flex-direction:column;gap:10px}.cl h3{margin:0;font-size:17px}
 .tg{width:100%;border-collapse:collapse;font-size:14px}.tg th{font-size:12px;color:var(--mute);font-weight:500;text-align:start;padding:6px}.tg td{padding:4px}.tg td:first-child{white-space:nowrap;color:var(--mute);font-size:13px;width:3em}.tg input{min-height:40px;font-size:14px;padding:0 8px}
 .pubt{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid #EEF1EF}.pubt:last-child{border:0}.pubt input[type=checkbox]{width:22px;min-height:22px;flex:none}
@@ -70,6 +73,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
   <a href="#teachers" data-v="teachers">المعلمون</a>
   <a href="#halaqat" data-v="halaqat">الحلقات</a>
   <a href="#curr" data-v="curr">المنهج</a>
+  <a href="#cal" data-v="cal">التقويم</a>
   <a href="#content" data-v="content">المواد والاختبارات</a>
   <a href="#approvals" data-v="approvals">اعتماد المستويات<i id="apCount" hidden></i></a>
   <a href="#settings" data-v="settings">الإعدادات</a>
@@ -131,6 +135,13 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
     <div class="chips" id="currTabs" style="display:flex;gap:6px;overflow-x:auto"></div>
     <div id="currBody"></div>
     <div class="row"><button class="btn pri" id="currSave">حفظ المنهج</button><button class="btn ghost sm" id="currReset">استعادة المنهج المعتمد الأصلي</button></div>
+  </section>
+
+  <!-- التقويم -->
+  <section class="view" id="v-cal">
+    <div class="bar2"><span class="muted small">دورة المستوى = 16 أسبوعاً (4 أشهر) تبدأ من التاريخ الذي تحدده، وتُربط بحلقة أو أكثر. الدرس التربوي لكل أسبوع يُؤخذ من «المنهج» تلقائياً.</span><button class="btn pri sm" id="addCycle">+ دورة مستوى</button></div>
+    <div id="cyList" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div id="cyWeeks"></div>
   </section>
 
   <!-- المواد والاختبارات -->
@@ -269,6 +280,29 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </form></dialog>
 
 <input type="file" id="tPhoto" accept="image/*" hidden>
+<!-- نافذة دورة المستوى -->
+<dialog id="dCycle"><form class="dlg" method="dialog" id="formCycle" novalidate>
+  <h3 id="cyTitle">دورة مستوى</h3>
+  <div class="g2"><label>المستوى<select id="cyLevel"></select></label><label>اسم الدورة<input id="cyName" placeholder="مثلاً: الدفعة الأولى 1448هـ"></label></div>
+  <div class="g2"><label>تاريخ البداية<input type="date" id="cyStart"></label><label>تاريخ النهاية<input type="date" id="cyEnd"></label></div>
+  <div class="small muted" id="cyAuto"></div>
+  <div><div style="font-weight:700;margin-bottom:6px">الحلقات في هذه الدورة</div><div class="cgrid" id="cyHal"></div></div>
+  <div class="msg" id="cyMsg"></div>
+  <div class="row"><button class="btn pri" id="cySave" style="flex:1">حفظ</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
+</form></dialog>
+
+<!-- نافذة الموعد -->
+<dialog id="dEvent"><form class="dlg" method="dialog" id="formEvent" novalidate>
+  <h3>إضافة موعد</h3>
+  <div class="small muted" id="evWeek"></div>
+  <div class="g2"><label>النوع<select id="evType"></select></label><label>المسار<select id="evTrack"></select></label></div>
+  <label>العنوان<input id="evTitle" placeholder="مثلاً: اختبار الجزء 28، أو الدرس الثالث من شرح المتن"></label>
+  <div class="g2"><label>التاريخ<input type="date" id="evDate"></label><label>رابط درايف (اختياري)<input id="evLink" type="url" dir="ltr" style="text-align:right" placeholder="https://drive.google.com/..."></label></div>
+  <label>ملاحظة (اختيارية)<input id="evNote"></label>
+  <div class="msg" id="evMsg"></div>
+  <div class="row"><button class="btn pri" id="evSave" style="flex:1">حفظ الموعد</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
+</form></dialog>
+
 <!-- نافذة بيانات الدخول -->
 <dialog id="dCred"><div class="dlg">
   <h3 id="credTitle">تم إنشاء الحساب</h3>
@@ -280,7 +314,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 <script type="module">
 import { db, auth } from "./js/firebase.js";
 import { COUNTRIES, matchCountry } from "./js/countries.js";
-import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ } from "./js/curriculum.js";
+import { loadCurriculum, DEFAULT_LEVELS, DEFAULT_TARBIYA, ARTS, ADMISSION_JUZ, EVENT_TYPES, cycleWeeks, cycleEnd, currentWeek, addDays, fmtShort, ymd, parseYmd } from "./js/curriculum.js";
 import { guard, logout, esc, $, toast, avatar, compressImage, addPasswordButton, TRACKS, LEVELS, LEVEL_JUZ, DEFAULT_GRADES, createUniqueLogin, genPass, waLink, SITE, fmtDate, cleanPhone } from "./js/common.js";
 import { collection, query, where, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -301,7 +335,7 @@ guard(['viewer'],async(p)=>{
 });
 
 async function loadAll(){
-  const names=['users','students','halaqat','requests','materials','quizzes','photos','resetRequests'];
+  const names=['users','students','halaqat','requests','materials','quizzes','photos','resetRequests','cycles','events'];
   const cut=new Date(Date.now()-30*86400000); const cutS=`${cut.getFullYear()}-${String(cut.getMonth()+1).padStart(2,'0')}-${String(cut.getDate()).padStart(2,'0')}`;
   S.sessions=(await getDocs(query(collection(db,'sessions'),where('date','>=',cutS))).catch(()=>({docs:[]}))).docs.map(d=>d.data());
   const gs=await getDoc(doc(db,'settings','main')).catch(()=>null); S.grades=gs?.exists?.()?gs.data().grades:null;
@@ -329,7 +363,7 @@ function route(){
 }
 addEventListener('hashchange',route);
 
-function renderAll(){renderCurr();renderPublic();renderContent();renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
+function renderAll(){renderCal();renderCurr();renderPublic();renderContent();renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
 
 function renderReports(st){
   const ses=S.sessions||[];
@@ -521,6 +555,84 @@ $('fStudent').addEventListener('submit',async e=>{
 
 
 
+
+
+// التقويم
+let openCy=null, editCy=null, evWeek=null;
+const cyName=c=>c.name||('دورة المستوى '+LEVELS[c.level-1]);
+function renderCal(){
+  const cys=[...(S.cycles||[])].sort((a,b)=>(b.start||'').localeCompare(a.start||''));
+  const today=ymd(new Date());
+  $('cyList').innerHTML=cys.length?cys.map(c=>{
+    const w=currentWeek(c), end=cycleEnd(c);
+    const st=today<c.start?`<span class="chip gray">تبدأ ${fmtShort(c.start)}</span>`:today>end?'<span class="chip gray">انتهت</span>':`<span class="chip">الأسبوع ${w?.n||'—'} من 16 · الشهر ${w?.month||'—'}</span>`;
+    const left=Math.round((parseYmd(end)-parseYmd(today))/86400000);
+    return `<div class="card cy ${openCy===c.id?'on':''}"><div class="row" style="justify-content:space-between"><div><b>${esc(cyName(c))}</b> <span class="chip gray">المستوى ${LEVELS[c.level-1]}</span> ${st} ${left>0&&left<=21&&today>=c.start?'<span class="chip warn">تنتهي خلال '+left+' يوماً</span>':''}</div>
+      <div class="row"><button class="btn ${openCy===c.id?'pri':'ghost'} sm" data-cyopen="${c.id}">التقويم</button><button class="btn ghost sm" data-cyed="${c.id}">تعديل</button><button class="btn danger sm" data-cydel="${c.id}">حذف</button></div></div>
+      <div class="small muted">من ${fmtShort(c.start)} إلى ${fmtShort(end)} · الحلقات: ${(c.halaqaIds||[]).map(h=>esc(hName(h))).join('، ')||'لم تُحدد'}</div></div>`;
+  }).join(''):'<div class="card empty">لا توجد دورات بعد. أنشئ دورة لكل مستوى تبدأه حلقة أو أكثر.</div>';
+  drawWeeks();
+}
+function drawWeeks(){
+  const c=(S.cycles||[]).find(x=>x.id===openCy); if(!c){ $('cyWeeks').innerHTML=''; return; }
+  const today=ymd(new Date()), T=(CUR?.tarbiya||[]).filter(t=>t.level===c.level), ev=(S.events||[]).filter(e=>e.cycleId===c.id);
+  const trN=k=>TRACKS.find(t=>t.k===k)?.n||'';
+  $('cyWeeks').innerHTML=`<h2>تقويم ${esc(cyName(c))}</h2><div class="card scroll"><table class="wk"><thead><tr><th>الأسبوع</th><th>التاريخ</th><th>الدرس التربوي</th><th>الدروس والمواعيد</th><th></th></tr></thead><tbody>${cycleWeeks(c).map(w=>{
+    const t=T.find(x=>x.month===w.month&&x.week===w.week);
+    const es=ev.filter(e=>e.date>=w.from&&e.date<=w.to).sort((a,b)=>a.date.localeCompare(b.date));
+    return `<tr class="${today>=w.from&&today<=w.to?'now':''} ${w.week===1?'m1':''}"><td><b>${w.n}</b><div class="small muted">الشهر ${w.month}</div></td><td class="small">${fmtShort(w.from)} – ${fmtShort(w.to)}</td>
+      <td class="small">${t?`<b>${esc(t.title)}</b><div class="muted">${esc(ARTS[w.week-1])}</div>`:'—'}</td>
+      <td>${es.map(e=>`<span class="ev ${e.type}">${EVENT_TYPES[e.type]}${e.track?' · '+esc(trN(e.track)):''}: ${e.link?`<a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.title)}</a>`:esc(e.title)} (${fmtShort(e.date)})<button type="button" data-evdel="${e.id}" aria-label="حذف">×</button></span>`).join('')||'<span class="muted small">—</span>'}</td>
+      <td><button class="btn ghost sm" data-evadd="${w.n}">+ موعد</button></td></tr>`;}).join('')}</tbody></table></div>`;
+}
+$('cyList').onclick=async e=>{
+  const o=e.target.closest('[data-cyopen]'),ed=e.target.closest('[data-cyed]'),dl=e.target.closest('[data-cydel]');
+  if(o){ openCy=openCy===o.dataset.cyopen?null:o.dataset.cyopen; renderCal(); if(openCy) $('cyWeeks').scrollIntoView({behavior:'smooth'}); }
+  if(ed) openCycle(ed.dataset.cyed);
+  if(dl){ const c=S.cycles.find(x=>x.id===dl.dataset.cydel); if(!confirm(`حذف «${cyName(c)}» ومواعيدها؟`)) return;
+    for(const ev of S.events.filter(x=>x.cycleId===c.id)) await deleteDoc(doc(db,'events',ev.id));
+    await deleteDoc(doc(db,'cycles',c.id)); if(openCy===c.id) openCy=null; await loadAll(); toast('حُذفت الدورة'); }
+};
+$('cyWeeks').onclick=async e=>{
+  const a=e.target.closest('[data-evadd]'),d=e.target.closest('[data-evdel]');
+  if(a){ const c=S.cycles.find(x=>x.id===openCy); evWeek=cycleWeeks(c)[+a.dataset.evadd-1];
+    $('evWeek').textContent=`الأسبوع ${evWeek.n} (${fmtShort(evWeek.from)} – ${fmtShort(evWeek.to)})`;
+    $('evType').innerHTML=Object.entries(EVENT_TYPES).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+    $('evTrack').innerHTML='<option value="">عام</option>'+TRACKS.map(t=>`<option value="${t.k}">${t.n}</option>`).join('');
+    $('evTitle').value='';$('evLink').value='';$('evNote').value='';$('evDate').value=evWeek.from;$('evMsg').className='msg';$('dEvent').showModal(); }
+  if(d&&confirm('حذف هذا الموعد؟')){ await deleteDoc(doc(db,'events',d.dataset.evdel)); await loadAll(); toast('حُذف الموعد'); }
+};
+$('formEvent').addEventListener('submit',async e=>{
+  if(e.submitter?.value==='cancel') return; e.preventDefault();
+  const err=t=>{$('evMsg').className='msg err';$('evMsg').textContent=t;};
+  const title=$('evTitle').value.trim(), link=$('evLink').value.trim(), date=$('evDate').value;
+  if(!title) return err('اكتب العنوان.'); if(!date) return err('اختر التاريخ.');
+  if(link&&!/^https:\/\//.test(link)) return err('الرابط يجب أن يبدأ بـ https://');
+  const c=S.cycles.find(x=>x.id===openCy);
+  await addDoc(collection(db,'events'),{cycleId:c.id,level:c.level,halaqaIds:c.halaqaIds||[],type:$('evType').value,track:$('evTrack').value||null,title:title.slice(0,200),date,link,note:$('evNote').value.trim().slice(0,300),createdAt:serverTimestamp()});
+  $('dEvent').close(); await loadAll(); toast('أُضيف الموعد');
+});
+function cyAutoText(){ const st=$('cyStart').value; $('cyAuto').textContent=st?`تنتهي تلقائياً بعد 16 أسبوعاً في ${fmtShort(addDays(st,111))}. غيّر تاريخ النهاية فقط إن احتجت.`:''; }
+$('cyStart').oninput=()=>{ cyAutoText(); if(!editCy) $('cyEnd').value=$('cyStart').value?addDays($('cyStart').value,111):''; };
+function openCycle(id){
+  editCy=id; const c=id?S.cycles.find(x=>x.id===id):{level:1,halaqaIds:[]};
+  $('cyTitle').textContent=id?'تعديل دورة المستوى':'دورة مستوى جديدة';
+  $('cyLevel').innerHTML=LEVELS.map((l,i)=>`<option value="${i+1}">المستوى ${l}</option>`).join(''); $('cyLevel').value=c.level;
+  $('cyName').value=c.name||''; $('cyStart').value=c.start||''; $('cyEnd').value=c.start?cycleEnd(c):''; cyAutoText();
+  $('cyHal').innerHTML=S.halaqat.length?S.halaqat.map(h=>`<label><input type="checkbox" value="${h.id}" ${(c.halaqaIds||[]).includes(h.id)?'checked':''}>${esc(h.name)}</label>`).join(''):'<span class="muted small">أنشئ الحلقات أولاً.</span>';
+  $('cyMsg').className='msg'; $('dCycle').showModal();
+}
+$('addCycle').onclick=()=>openCycle(null);
+$('formCycle').addEventListener('submit',async e=>{
+  if(e.submitter?.value==='cancel') return; e.preventDefault();
+  const start=$('cyStart').value, end=$('cyEnd').value;
+  if(!start){ $('cyMsg').className='msg err'; $('cyMsg').textContent='اختر تاريخ البداية.'; return; }
+  if(end&&end<start){ $('cyMsg').className='msg err'; $('cyMsg').textContent='تاريخ النهاية قبل البداية.'; return; }
+  const data={level:+$('cyLevel').value,name:$('cyName').value.trim(),start,end:end&&end!==addDays(start,111)?end:null,halaqaIds:[...$('cyHal').querySelectorAll('input:checked')].map(i=>i.value)};
+  if(editCy){ await updateDoc(doc(db,'cycles',editCy),data); for(const ev of S.events.filter(x=>x.cycleId===editCy)) await updateDoc(doc(db,'events',ev.id),{level:data.level,halaqaIds:data.halaqaIds}); }
+  else { const r=await addDoc(collection(db,'cycles'),{...data,createdAt:serverTimestamp()}); openCy=r.id; }
+  $('dCycle').close(); await loadAll(); toast('حُفظت الدورة');
+});
 
 // المنهج
 let CUR=null, curLv=1;

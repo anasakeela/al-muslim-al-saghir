@@ -116,6 +116,14 @@ service cloud.firestore {
       allow read: if true;
     }
 
+    // التقويم: دورات المستويات ومواعيدها، يقرؤها كل من يدخل
+    match /cycles/{id} {
+      allow read: if signedIn();
+    }
+    match /events/{id} {
+      allow read: if signedIn();
+    }
+
     match /public/{id} {
       allow read: if true;
     }

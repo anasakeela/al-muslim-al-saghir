@@ -175,3 +175,41 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92
 .result{text-align:center;padding:10px}.result b{display:block;font-size:44px;color:var(--g)}.ok{color:var(--gd)}.bad{color:var(--bad)}
 .view{display:none;flex-direction:column;gap:12px}.view.on{display:flex}
 `;
+
+// بطاقة «هذا الأسبوع» من تقويم الدورة
+import { cycleWeeks, cycleEnd, currentWeek, fmtShort, ymd, EVENT_TYPES, ARTS } from "./curriculum.js";
+import { getDocs as _gd, query as _q, collection as _c, where as _w } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+export async function loadCycleFor(halaqaId, level) {
+  if (!halaqaId) return null;
+  const cs = (await _gd(_q(_c(db, "cycles"), _w("halaqaIds", "array-contains", halaqaId))).catch(() => ({ docs: [] }))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const today = ymd(new Date());
+  const pool = cs.filter((c) => !level || c.level === level);
+  const c = pool.find((c) => today >= c.start && today <= cycleEnd(c)) || pool.filter((c) => c.start > today).sort((a, b) => a.start.localeCompare(b.start))[0] || null;
+  if (!c) return null;
+  const ev = (await _gd(_q(_c(db, "events"), _w("cycleId", "==", c.id))).catch(() => ({ docs: [] }))).docs.map((d) => d.data());
+  return { cycle: c, events: ev };
+}
+export function weekCardHTML(cy, C, title) {
+  if (!cy) return "";
+  const { cycle: c, events } = cy, today = ymd(new Date());
+  const w = currentWeek(c);
+  const trN = (k) => TRACKS.find((t) => t.k === k)?.n || "";
+  const evHTML = (e) => `<div class="evl ${e.type}"><b>${EVENT_TYPES[e.type] || ""}${e.track ? " · " + esc(trN(e.track)) : ""}</b> ${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.title)}</a>` : esc(e.title)} <span>${fmtShort(e.date)}</span>${e.note ? `<small>${esc(e.note)}</small>` : ""}</div>`;
+  if (!w) {
+    return `<div class="card wkc"><div class="wkh"><b>${esc(title || c.name || "دورة المستوى")}</b><span class="chip gray">${today < c.start ? "تبدأ " + fmtShort(c.start) : "انتهت الدورة"}</span></div></div>`;
+  }
+  const t = (C?.tarbiya || []).find((x) => x.level === c.level && x.month === w.month && x.week === w.week);
+  const thisWeek = events.filter((e) => e.date >= w.from && e.date <= w.to).sort((a, b) => a.date.localeCompare(b.date));
+  const soon = events.filter((e) => e.date > w.to && (e.type === "test" || e.type === "assignment")).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  return `<div class="card wkc">
+    <div class="wkh"><b>${esc(title || "هذا الأسبوع")}</b><span class="chip">الأسبوع ${w.n} من 16 · الشهر ${w.month}</span></div>
+    <div class="small muted">${fmtShort(w.from)} – ${fmtShort(w.to)}</div>
+    ${t ? `<div class="tw"><small>الدرس التربوي · ${esc(ARTS[w.week - 1])}</small><b>${esc(t.title)}</b></div>` : ""}
+    ${thisWeek.length ? `<div class="evs">${thisWeek.map(evHTML).join("")}</div>` : '<div class="small muted">لا مواعيد أخرى هذا الأسبوع.</div>'}
+    ${soon.length ? `<div class="small" style="font-weight:700;margin-top:4px">قريباً</div><div class="evs">${soon.map(evHTML).join("")}</div>` : ""}
+  </div>`;
+}
+export const WEEK_CSS = `.wkc{padding:16px;display:flex;flex-direction:column;gap:8px}.wkh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.wkh b{font-size:16px}
+.tw{background:#FBF6E6;border-radius:10px;padding:10px 12px}.tw small{display:block;color:#8A6D1E;font-weight:700;font-size:12px}.tw b{font-size:16px}
+.evs{display:flex;flex-direction:column;gap:6px}.evl{border-inline-start:4px solid #C9D0CC;background:#F7F9F8;border-radius:8px;padding:8px 10px;font-size:14px}
+.evl span{color:var(--mute);font-size:12px;margin-inline-start:6px}.evl small{display:block;color:var(--mute)}.evl.test{border-color:var(--bad)}.evl.tasmee{border-color:var(--g)}.evl.assignment{border-color:#C98A2B}.evl.lesson{border-color:#1D4E89}`;

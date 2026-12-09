@@ -56,6 +56,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 <main class="wrap">
   <p id="loading" class="muted">جارٍ تحميل الطلاب…</p>
   <div id="meets" style="display:flex;flex-direction:column;gap:8px"></div>
+  <div id="weeks" style="display:flex;flex-direction:column;gap:8px"></div>
   <input id="q" type="search" placeholder="ابحث باسم الطالب">
   <div class="chips" id="chips"></div>
   <div id="list" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -89,7 +90,8 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 
 <script type="module">
 import { db } from "./js/firebase.js";
-import { messagesHTML, sendMessage } from "./js/portal.js";
+import { messagesHTML, sendMessage, loadCycleFor, weekCardHTML, WEEK_CSS } from "./js/portal.js";
+import { loadCurriculum } from "./js/curriculum.js";
 import { guard, logout, esc, $, toast, isOverseer, avatar, shareBox, installBox, addPasswordButton, TRACKS, LEVELS, TRACK_PARTS, ATTEND, gradeOf, todayStr, waLink, fmtDate } from "./js/common.js";
 import { collection, query, where, getDocs, getDoc, doc, addDoc, updateDoc, serverTimestamp, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
@@ -114,6 +116,11 @@ guard(['teacher','viewer'],async(p)=>{
   halaqat=hs.docs.map(d=>({id:d.id,...d.data()}));
   grades=gs?.exists?.()?gs.data().grades:null;
   $('loading').remove(); render();
+  // هذا الأسبوع لكل حلقة من حلقاتي
+  const st=document.createElement('style'); st.textContent=WEEK_CSS; document.head.appendChild(st);
+  const C=await loadCurriculum(); const myH=halaqat.filter(h=>students.some(s=>s.halaqaId===h.id));
+  const cards=await Promise.all(myH.map(async h=>{ const cy=await loadCycleFor(h.id).catch(()=>null); return cy?weekCardHTML(cy,C,'هذا الأسبوع · '+h.name):''; }));
+  $('weeks').innerHTML=cards.join('');
 });
 
 const myTracks=s=>isOverseer(ME)?TRACKS:TRACKS.filter(t=>s.trackTeachers?.[t.k]===ME.uid);
