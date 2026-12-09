@@ -43,6 +43,8 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 .cred{background:var(--gl);border-radius:12px;padding:14px;font-size:15px;line-height:2}
 .cred code{direction:ltr;unicode-bidi:isolate;font-family:inherit;font-weight:700;background:#fff;padding:1px 8px;border-radius:6px}
 .req{padding:16px;display:flex;flex-direction:column;gap:8px}
+.arcbox{margin-top:6px}.arcbox>summary{cursor:pointer;font-weight:700;padding:10px 4px;color:var(--soft)}.arcbox .req{margin-bottom:10px;opacity:.92}
+.ro [data-unarc],.ro [data-rdel],.ro [data-tse]{display:none!important}
 .jz{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.jz button{min-height:34px;border:1px solid #C9D0CC;background:#fff;border-radius:6px;font:inherit;font-size:13px;cursor:pointer}.jz button.on{background:var(--g);border-color:var(--g);color:#fff}
 @media(max-width:480px){.jz{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .ro #addStudent,.ro #addTeacher,.ro #addViewer,.ro #addHalaqa,.ro #addMat,.ro #addQuiz,.ro [data-ed],.ro [data-del],.ro [data-cr],.ro [data-tcr],.ro [data-tdel],.ro [data-hed],.ro [data-hdel],.ro [data-med],.ro [data-mdel],.ro [data-qed],.ro [data-qdel],.ro [data-ap],.ro [data-back],.ro #apList label,.ro [data-tph],.ro [data-v=requests],.ro [data-v=settings],.ro [data-v=export],.ro [data-v=public]{display:none!important}
@@ -185,7 +187,7 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
       <div class="small muted">اكتب كلمات حقيقية قالها أولياء الأمور أو الطلاب أو غيرهم، بإذنهم.</div>
       <label>الكلمة<textarea id="tsText" rows="2" placeholder="مثلاً: لاحظت تحسناً واضحاً في تلاوة ابني…"></textarea></label>
       <div class="g2"><label>القائل<input id="tsName" placeholder="مثلاً: أبو محمد"></label><label>صفته<input id="tsRole" placeholder="مثلاً: ولي أمر من الأردن"></label></div>
-      <button class="btn ghost sm" id="tsAdd" style="align-self:flex-start">+ إضافة الكلمة</button>
+      <div class="row"><button class="btn ghost sm" id="tsAdd">+ إضافة الكلمة</button><button class="btn ghost sm" id="tsCancel" hidden>إلغاء التعديل</button></div>
       <div class="list" id="tsList"></div>
     </div>
     <h2>بلاد طلابنا</h2>
@@ -434,8 +436,7 @@ function renderRequests(){
     const u=S.users.find(x=>(x.username||'').toLowerCase()===r.username.toLowerCase());
     return `<div class="item"><div><div class="t"><bdi>${esc(r.username)}</bdi> ${u?'· '+esc(u.name):'<span class="chip warn">اسم مستخدم غير موجود</span>'}</div><div class="s">${fmtDate(r.createdAt)}${r.phone?' · <bdi>'+esc(r.phone)+'</bdi>':''}</div></div>
     <div class="row">${u?`<button class="btn pri sm" data-rs="${r.id}">إرسال البيانات</button>`:''}<button class="btn ghost sm" data-rsd="${r.id}">تم</button></div></div>`;}).join('')}</div>`:'';
-  const rs=S.requests;
-  $('reqList').innerHTML=rs.length?rs.map(r=>{
+  const card=r=>{
     const age=r.birth?Math.floor((Date.now()-new Date(r.birth))/31557600000):'';
     const done=r.status!=='new';
     return `<div class="card req">
@@ -455,7 +456,13 @@ function renderRequests(){
       ${done?'':`<div class="row"><button class="btn pri sm" data-acc="${r.id}">قبول وإنشاء الحساب</button>
         <a class="btn ghost sm" target="_blank" rel="noopener" href="${waLink(r.phone,`السلام عليكم ${r.guardianName}، وصلنا طلب تسجيل ${r.childName} في منصة المسلم الصغير. نود تحديد موعد لاختبار التحديد.`)}">مراسلة لتحديد الاختبار</a>
         <button class="btn danger sm" data-arc="${r.id}">أرشفة</button></div>`}
-    </div>`;}).join(''):'<div class="card empty">لا توجد طلبات تسجيل بعد. تصل هنا من صفحة «سجّل ابنك».</div>';
+      ${r.status==='archived'?`<div class="row"><button class="btn out sm" data-unarc="${r.id}">إعادة إلى الطلبات الجديدة</button><button class="btn danger sm" data-rdel="${r.id}">حذف نهائي</button></div>`:''}
+      ${r.status==='accepted'&&r.studentId?`<div class="row"><a class="btn ghost sm" href="portal.html?sid=${r.studentId}">صفحة الطالب</a></div>`:''}
+    </div>`;};
+  const news=S.requests.filter(r=>r.status==='new'), arc=S.requests.filter(r=>r.status==='archived'), acc=S.requests.filter(r=>r.status==='accepted');
+  $('reqList').innerHTML=(news.length?news.map(card).join(''):'<div class="card empty">لا توجد طلبات تسجيل جديدة. تصل هنا من صفحة «سجّل ابنك».</div>')
+    +(arc.length?`<details class="arcbox"><summary>الطلبات المؤرشفة (${arc.length})</summary><p class="small muted">طلبات أخفيتها دون قبول. يمكنك إعادتها إلى الطلبات الجديدة أو حذفها نهائياً.</p>${arc.map(card).join('')}</details>`:'')
+    +(acc.length?`<details class="arcbox"><summary>الطلبات المقبولة (${acc.length})</summary><p class="small muted">طلبات قُبلت وأُنشئ لأصحابها حسابات.</p>${acc.map(card).join('')}</details>`:'');
 }
 $('reqList').onclick=async e=>{
   const jb=e.target.closest('.jz button'); if(jb){ jb.classList.toggle('on'); return; }
@@ -465,7 +472,11 @@ $('reqList').onclick=async e=>{
     await updateDoc(doc(db,'requests',id),{test}); S.requests.find(x=>x.id===id).test=test; renderAll(); return toast('حُفظت نتيجة الاختبار'); }
   const a=e.target.closest('[data-acc]'),r=e.target.closest('[data-arc]');
   if(a){ const q=S.requests.find(x=>x.id===a.dataset.acc); openStudent(null,q); }
-  if(r){ await updateDoc(doc(db,'requests',r.dataset.arc),{status:'archived'}); S.requests.find(x=>x.id===r.dataset.arc).status='archived'; renderAll(); toast('أُرشف الطلب'); }
+  if(r){ await updateDoc(doc(db,'requests',r.dataset.arc),{status:'archived'}); S.requests.find(x=>x.id===r.dataset.arc).status='archived'; renderAll(); toast('أُرشف الطلب، وتجده في «الطلبات المؤرشفة» أسفل القائمة'); }
+  const u=e.target.closest('[data-unarc]'),d=e.target.closest('[data-rdel]');
+  if(u){ await updateDoc(doc(db,'requests',u.dataset.unarc),{status:'new'}); S.requests.find(x=>x.id===u.dataset.unarc).status='new'; renderAll(); toast('أُعيد الطلب إلى الطلبات الجديدة'); }
+  if(d){ const q=S.requests.find(x=>x.id===d.dataset.rdel); if(!confirm(`حذف طلب «${q.childName}» نهائياً؟ لا يمكن التراجع.`)) return;
+    await deleteDoc(doc(db,'requests',q.id)); S.requests=S.requests.filter(x=>x.id!==q.id); renderAll(); toast('حُذف الطلب نهائياً'); }
 };
 
 function renderStudents(){
@@ -874,13 +885,22 @@ function renderPublic(){
   pubTs=pubTs||[...(PUB.testimonials||[])];
   pubC=pubC||new Set((PUB.countries||[]).map(c=>c.name));
   $('pubTeachers').innerHTML=teachers().length?teachers().map(t=>`<label class="pubt"><input type="checkbox" data-pt="${t.id}" ${pubT.has(t.id)?'checked':''}>${avatar(t.name,photoOf(t.id))}<span>${esc(t.name)}</span>${photoOf(t.id)?'':'<span class="chip gray">بلا صورة</span>'}</label>`).join(''):'<div class="empty">أضف المعلمين أولاً.</div>';
-  $('tsList').innerHTML=pubTs.map((x,i)=>`<div class="item"><div><div>«${esc(x.text)}»</div><div class="s">${esc(x.name)}${x.role?' · '+esc(x.role):''}</div></div><button class="btn danger sm" data-tsx="${i}">حذف</button></div>`).join('');
+  $('tsList').innerHTML=pubTs.map((x,i)=>`<div class="item" ${tsEdit===i?'style="background:var(--gl)"':''}><div><div>«${esc(x.text)}»</div><div class="s">${esc(x.name)}${x.role?' · '+esc(x.role):''}</div></div><div class="row"><button class="btn ghost sm" data-tse="${i}">تعديل</button><button class="btn danger sm" data-tsx="${i}">حذف</button></div></div>`).join('');
+  $('tsAdd').textContent=tsEdit===null?'+ إضافة الكلمة':'حفظ التعديل'; $('tsCancel').hidden=tsEdit===null;
   $('cGrid').innerHTML=COUNTRIES.map(([n])=>`<label><input type="checkbox" data-c="${esc(n)}" ${pubC.has(n)?'checked':''}>${esc(n)}</label>`).join('');
 }
 $('pubTeachers').onchange=e=>{const id=e.target.dataset.pt;if(id){e.target.checked?pubT.add(id):pubT.delete(id);}};
 $('cGrid').onchange=e=>{const n=e.target.dataset.c;if(n){e.target.checked?pubC.add(n):pubC.delete(n);}};
-$('tsAdd').onclick=()=>{const text=$('tsText').value.trim(),name=$('tsName').value.trim();if(!text||!name)return toast('اكتب الكلمة واسم القائل',true);pubTs.push({text:text.slice(0,400),name:name.slice(0,60),role:$('tsRole').value.trim().slice(0,60)});$('tsText').value='';$('tsName').value='';$('tsRole').value='';renderPublic();};
-$('tsList').onclick=e=>{const x=e.target.closest('[data-tsx]');if(x){pubTs.splice(+x.dataset.tsx,1);renderPublic();}};
+let tsEdit=null;
+const tsClear=()=>{$('tsText').value='';$('tsName').value='';$('tsRole').value='';tsEdit=null;};
+$('tsAdd').onclick=()=>{const text=$('tsText').value.trim(),name=$('tsName').value.trim();if(!text||!name)return toast('اكتب الكلمة واسم القائل',true);
+  const item={text:text.slice(0,400),name:name.slice(0,60),role:$('tsRole').value.trim().slice(0,60)};
+  if(tsEdit===null) pubTs.push(item); else pubTs[tsEdit]=item;
+  const was=tsEdit; tsClear(); renderPublic(); toast(was===null?'أُضيفت الكلمة، اضغط «نشر» لتظهر':'عُدّلت الكلمة، اضغط «نشر» لتظهر');};
+$('tsCancel').onclick=()=>{tsClear();renderPublic();};
+$('tsList').onclick=e=>{const x=e.target.closest('[data-tsx]'),ed=e.target.closest('[data-tse]');
+  if(x){ if(!confirm('حذف هذه الكلمة؟')) return; pubTs.splice(+x.dataset.tsx,1); tsClear(); renderPublic(); }
+  if(ed){ const i=+ed.dataset.tse, t=pubTs[i]; tsEdit=i; $('tsText').value=t.text; $('tsName').value=t.name; $('tsRole').value=t.role||''; renderPublic(); $('tsText').focus(); $('tsText').scrollIntoView({block:'center',behavior:'smooth'}); }};
 $('cAuto').onclick=()=>{let n=0;S.students.forEach(s=>{const c=matchCountry(s.country);if(c&&!pubC.has(c)){pubC.add(c);n++;}});renderPublic();toast(n?`أُضيفت ${n} دولة من بيانات الطلاب`:'لا توجد دول جديدة في بيانات الطلاب');};
 $('pubSave').onclick=async()=>{
   const st=S.students.filter(s=>s.status!=='archived');
