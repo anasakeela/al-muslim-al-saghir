@@ -16,11 +16,25 @@
 .head .wrap{display:flex;justify-content:space-between;align-items:center;min-height:64px;gap:10px}
 .head b{display:block;font-size:18px}.head small{opacity:.85;font-size:12px}
 .head .hbtn,.head button{display:inline-flex;align-items:center;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);min-height:40px;padding:0 14px;border-radius:10px;font:inherit;cursor:pointer}
-.tabs{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
-.tabs a{flex:none;padding:14px 14px;color:var(--soft);font-weight:500;border-bottom:3px solid transparent;white-space:nowrap}
-.tabs a.on{color:var(--g);border-color:var(--g);font-weight:700}
-.tabs a i{font-style:normal;background:#8A4A06;color:#fff;border-radius:99px;font-size:11px;padding:0 7px;margin-inline-start:4px}
+.head{position:sticky;top:0;z-index:20}
+.head .wrap{justify-content:flex-start}
+#menuBtn{width:44px;min-height:44px;padding:0;justify-content:center;flex:none}
+#menuBtn svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round}
+.head .sec{margin-inline-start:auto;font-size:14px;font-weight:700;background:rgba(255,255,255,.14);border-radius:99px;padding:4px 12px;white-space:nowrap}
+.side{position:fixed;top:0;bottom:0;right:0;width:272px;max-width:84vw;background:#0B4434;color:#fff;z-index:40;display:flex;flex-direction:column;gap:2px;padding:14px 12px;overflow-y:auto;transform:translateX(105%);transition:transform .25s ease;box-shadow:-8px 0 24px rgba(0,0,0,.18)}
+body.menu .side{transform:none}
+#scrim{position:fixed;inset:0;background:rgba(10,20,15,.55);z-index:39;display:none}
+body.menu #scrim{display:block}
+.side .sb{display:flex;align-items:center;gap:10px;padding:4px 6px 14px;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,.12)}
+.side .sb img{width:46px;height:46px;border-radius:50%;background:#fff;padding:3px;flex:none}
+.side .sb b{display:block;font-size:16px;line-height:1.4}.side .sb small{font-size:12px;opacity:.7}
+.side a,.side button{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:44px;border-radius:12px;color:#D5E6DE;font:inherit;font-size:15px;font-weight:500;background:none;border:0;width:100%;text-align:start;cursor:pointer;text-decoration:none}
+.side a:hover,.side button:hover{background:rgba(255,255,255,.07)}
+.side svg{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.side a.on{background:rgba(255,255,255,.14);color:#fff;font-weight:700}
+.side a i{font-style:normal;background:#C9A646;color:#2B2100;border-radius:99px;font-size:11px;font-weight:700;padding:0 8px;margin-inline-start:auto}
+.side .bot{margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:2px}
+@media(min-width:1000px){.side{transform:none;box-shadow:none}body{padding-right:272px}#menuBtn{display:none}#scrim{display:none!important}}
 main.wrap{padding-top:22px;padding-bottom:48px}
 .view{display:none;flex-direction:column;gap:14px}.view.on{display:flex}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -68,24 +82,32 @@ dialog::backdrop{background:rgba(10,20,15,.5)}
 </head>
 <body>
 <header class="head"><div class="wrap">
+  <button id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div><b>لوحة المشرف</b><small>المسلم الصغير · <span id="me"></span></small></div>
-  <div class="row"><a href="index.html" class="hbtn">الصفحة العامة</a><a href="teacher.html" class="hbtn">الرصد والسجلات</a><button id="out">خروج</button></div>
+  <span class="sec" id="secName"></span>
 </div></header>
 
-<nav class="tabs"><div class="wrap">
-  <a href="#home" data-v="home">الرئيسية</a>
-  <a href="#requests" data-v="requests">طلبات التسجيل<i id="reqCount" hidden></i></a>
-  <a href="#students" data-v="students">الطلاب</a>
-  <a href="#teachers" data-v="teachers">المعلمون</a>
-  <a href="#halaqat" data-v="halaqat">الحلقات</a>
-  <a href="#curr" data-v="curr">المنهج</a>
-  <a href="#cal" data-v="cal">التقويم</a>
-  <a href="#content" data-v="content">المواد والاختبارات</a>
-  <a href="#approvals" data-v="approvals">اعتماد المستويات<i id="apCount" hidden></i></a>
-  <a href="#settings" data-v="settings">الإعدادات</a>
-  <a href="#public" data-v="public">الصفحة العامة</a>
-  <a href="#export" data-v="export">تصدير البيانات</a>
-</div></nav>
+<div id="scrim"></div>
+<nav class="tabs side" id="side">
+  <div class="sb"><img src="img/logo.png" alt=""><div><b>المسلم الصغير</b><small>لوحة الإدارة</small></div></div>
+  <a href="#home" data-v="home"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>الرئيسية</span></a>
+  <a href="#requests" data-v="requests"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M19 8v6M16 11h6"/></svg><span>طلبات التسجيل</span><i id="reqCount" hidden></i></a>
+  <a href="#students" data-v="students"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5.5-5-6.5"/></svg><span>الطلاب</span></a>
+  <a href="#teachers" data-v="teachers"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 9h6M7 12h4"/></svg><span>المعلمون</span></a>
+  <a href="#halaqat" data-v="halaqat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="3"/></svg><span>الحلقات</span></a>
+  <a href="#curr" data-v="curr"><svg viewBox="0 0 24 24"><path d="M5 4a1 1 0 0 1 1-1h13v15H6a1 1 0 0 0-1 1zM5 19a2 2 0 0 0 2 2h12v-3"/><path d="M9 7h6M9 10h4"/></svg><span>المنهج</span></a>
+  <a href="#cal" data-v="cal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>التقويم</span></a>
+  <a href="#content" data-v="content"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 15l2 2 4-4"/></svg><span>المواد والاختبارات</span></a>
+  <a href="#approvals" data-v="approvals"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/></svg><span>اعتماد المستويات</span><i id="apCount" hidden></i></a>
+  <a href="#settings" data-v="settings"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>الإعدادات</span></a>
+  <a href="#public" data-v="public"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>تحرير الصفحة العامة</span></a>
+  <a href="#export" data-v="export"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>تصدير البيانات</span></a>
+  <div class="bot row" id="sideBot">
+    <a href="teacher.html"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/></svg><span>الرصد والسجلات</span></a>
+    <a href="index.html"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>عرض الموقع العام</span></a>
+    <button id="out"><svg viewBox="0 0 24 24"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11"/></svg><span>تسجيل الخروج</span></button>
+  </div>
+</nav>
 
 <main class="wrap">
   <p id="loading" class="muted">جارٍ تحميل البيانات…</p>
@@ -383,8 +405,8 @@ guard(['viewer'],async(p)=>{
   RO=p.role==='viewer'||!!VV;
   if(RO){ document.body.classList.add('ro'); document.querySelector('.head b').textContent='لوحة الاطلاع'; if(['#requests','#settings','#export'].includes(location.hash)) location.hash='#home'; }
   $('me').textContent=VV?`صفحة المطّلع: ${VV.name} · كما يراها هو`:(p.name||'');
-  if(VV){ const a=document.createElement('a'); a.href='admin.html#teachers'; a.textContent='رجوع للوحة المشرف'; document.querySelector('.head .row').prepend(a); }
-  if(p.role==='viewer') addPasswordButton(document.querySelector('.head .row'));
+  if(VV){ const a=document.createElement('a'); a.href='admin.html#teachers'; a.textContent='رجوع للوحة المشرف'; $('sideBot').prepend(a); }
+  if(p.role==='viewer') addPasswordButton($('sideBot'));
   await loadAll();
   $('loading').remove();
   route();
@@ -420,9 +442,16 @@ function route(){
   const v=(location.hash||'#home').slice(1);
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
   document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  const cur=document.querySelector('.side a.on span'); $('secName').textContent=cur?cur.textContent:'الرئيسية';
+  document.body.classList.remove('menu');
   if(!document.querySelector('.view.on')) $('v-home').classList.add('on');
 }
 addEventListener('hashchange',route);
+// القائمة الجانبية
+$('menuBtn').onclick=()=>document.body.classList.add('menu');
+$('scrim').onclick=()=>document.body.classList.remove('menu');
+addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('menu');});
+document.querySelectorAll('.side a').forEach(a=>a.addEventListener('click',()=>document.body.classList.remove('menu')));
 
 function renderAll(){renderPass();renderCal();renderCurr();renderPublic();renderContent();renderHome();renderRequests();renderStudents();renderTeachers();renderHalaqat();renderApprovals();renderGrades();}
 
